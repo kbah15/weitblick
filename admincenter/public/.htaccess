@@ -1,0 +1,7 @@
+# Alle Anfragen an index.php, außer vorhandene Dateien (CSS)
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
+
+# Authorization-Header für PHP-FPM durchreichen
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
