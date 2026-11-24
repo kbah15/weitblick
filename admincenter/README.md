@@ -1,0 +1,55 @@
+# WEITBLICK Admincenter
+
+Zentrale Steuerplattform von WEITBLICK. Version **1.0.1**: Kern, Kunden, Produkte und **Lizenzvergabe** für alle WEITBLICK-Software.
+
+Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
+
+## Was 1.0.0 kann
+
+- **Lizenzpakete** je Produkt und Kunde: 1, 5, 10, 25 oder beliebig viele Lizenzen, Edition, Laufzeit, Geräte je Lizenz.
+- **Jeder Schlüssel ist an eine E-Mail gebunden** (`WB-XXXXX-XXXXX-XXXXX-XXXXX`). Gespeichert wird nur ein Hash, der Klartext wird einmal angezeigt und per E-Mail versendet.
+- Lizenz sperren, entsperren, widerrufen, neu ausstellen, auf andere E-Mail übertragen, Paket aufstocken/verlängern, Geräte entfernen.
+- **Lizenz-API** für die Produkte mit Ed25519-signierter Bescheinigung und Kulanzfrist bei Offline-Betrieb → [docs/LIZENZ-API.md](docs/LIZENZ-API.md), fertiger PHP-Client in [clients/php](clients/php/WeitblickLicense.php).
+- Cockpit (ablaufende Pakete, unversendete Lizenzen, letzte Vorgänge), Kunden, Produkte, Protokoll, Benutzer mit Rollen, Zwei-Faktor-Anmeldung (TOTP), System & Update.
+- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Anfragen (1.1.0), Kalender (1.2.0), Angebote & Aufträge (1.3.0), JARVIS (1.4.0).
+
+## Voraussetzungen
+
+PHP 8.1+ mit `pdo_mysql`, `sodium`, `mbstring`; MySQL 5.7+/MariaDB 10.3+; Apache mit `mod_rewrite` (World4You passt).
+
+## Installation (World4You)
+
+1. Ordner `admincenter/` per FTP in den Webspace hochladen, z. B. nach `/admincenter`.
+2. `https://deine-domain.at/admincenter/` öffnen. Es leitet auf `…/admincenter/public/index.php` weiter. Ohne `config/config.php` zeigt es frisch erzeugte Werte für `setup_token`, `key_pepper` und `signing_secret` an.
+3. `config/config.sample.php` nach `config/config.php` kopieren, Datenbank `5352684db33` mit Benutzer/Passwort eintragen und die Werte aus Schritt 2 übernehmen. `base_path` leer lassen. **`key_pepper` und `signing_secret` nie mehr ändern und mit sichern** – sonst werden alle Schlüssel ungültig.
+4. Seite neu laden → Einrichtung: `setup_token` eingeben, ersten Administrator anlegen.
+5. Anmelden, unter „Mein Konto“ die Zwei-Faktor-Anmeldung einschalten.
+6. Unter „System & Update“ den öffentlichen Lizenz-Schlüssel kopieren – den brauchen die Produkte.
+
+Adressen sehen standardmäßig so aus: `…/public/index.php?r=/lizenzen`. Das läuft ohne mod_rewrite. Wer eine eigene Subdomain mit Document Root auf `public/` und funktionierendes mod_rewrite hat, kann `'pretty_urls' => true` setzen und bekommt `…/lizenzen`.
+
+## Update
+
+Datenbank sichern → alle Dateien außer `config/config.php` und `storage/` ersetzen → Admincenter aufrufen. Neue Tabellen legt es beim ersten Aufruf selbst an. Versionsregeln wie bei SafetyHub und ELINA (Korrektur / Neue Funktion / Hauptversion), siehe [CHANGELOG.md](CHANGELOG.md).
+
+## Tests
+
+Brauchen eine leere MySQL/MariaDB-Testdatenbank (alle Tabellen darin werden gelöscht):
+
+```
+AC_TEST_DSN="mysql:host=127.0.0.1;dbname=ac_test;charset=utf8mb4" AC_TEST_USER=ac AC_TEST_PASS=ac php tests/run.php
+```
+
+## Aufbau
+
+```
+public/          Webroot: index.php (alle Seiten + API), assets/
+app/Core/        Datenbank, Anmeldung, Sitzung, CSRF, TOTP, Protokoll, Router, Modul-System
+app/Licensing/   Lizenzlogik: Schlüssel, Signatur, LicenseService
+app/Modules/     Cockpit, Kunden, Lizenzen, Produkte, System
+app/Views/       HTML-Vorlagen
+migrations/      SQL-Dateien, laufen der Reihe nach genau einmal
+clients/php/     Lizenz-Client zum Einbinden in PHP-Produkte
+```
+
+A.R.I.S. (PRJ-007) ist von der Lizenzvergabe ausgenommen.

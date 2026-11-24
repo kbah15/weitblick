@@ -1,0 +1,8 @@
+DirectoryIndex index.php
+
+# Nur für 'pretty_urls' => true nötig. Ohne mod_rewrite läuft alles über index.php?r=...
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

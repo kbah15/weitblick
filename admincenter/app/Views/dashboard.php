@@ -1,0 +1,46 @@
+<h1>Cockpit</h1>
+<div class="tiles">
+  <a class="tile" href="<?= e(url('/kunden')) ?>"><strong><?= e($counts['customers']) ?></strong>Kunden</a>
+  <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['packages']) ?></strong>aktive Lizenzpakete</a>
+  <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['licenses']) ?></strong>aktive Lizenzen</a>
+  <div class="tile"><strong><?= e($counts['activations']) ?></strong>aktivierte Geräte</div>
+</div>
+
+<section class="card">
+  <h2>Jetzt erledigen</h2>
+  <?php if (!$expiring && !$unsent): ?>
+    <p class="muted">Nichts Dringendes. Alle Lizenzen sind versendet und keine läuft in den nächsten 30 Tagen ab.</p>
+  <?php endif; ?>
+  <?php if ($unsent): ?>
+    <p><?= e($unsent) ?> aktive Lizenz(en) wurden noch nicht per E-Mail versendet. Zum Versenden in der Lizenz „Neu ausstellen und senden“ wählen.</p>
+  <?php endif; ?>
+  <?php if ($expiring): ?>
+    <p>Diese Lizenzpakete laufen in den nächsten 30 Tagen ab:</p>
+    <table>
+      <tr><th>Kunde</th><th>Produkt</th><th>Lizenzen</th><th>Gültig bis</th><th></th></tr>
+      <?php foreach ($expiring as $p): ?>
+      <tr>
+        <td><?= e($p['customer_name']) ?></td><td><?= e($p['product_name']) ?></td><td><?= e($p['seats']) ?></td>
+        <td><?= e(date_de($p['valid_until'])) ?></td>
+        <td><a href="<?= e(url('/lizenzen/' . $p['id'])) ?>">Öffnen</a></td>
+      </tr>
+      <?php endforeach; ?>
+    </table>
+  <?php endif; ?>
+</section>
+
+<section class="card">
+  <h2>Demnächst im Cockpit</h2>
+  <p class="muted">Anfragen (1.1.0), Kalender (1.2.0), Angebote &amp; Aufträge (1.3.0) und JARVIS (1.4.0) kommen als eigene Module dazu.</p>
+</section>
+
+<section class="card">
+  <h2>Letzte Vorgänge</h2>
+  <?php if (!$recent): ?><p class="muted">Noch keine Vorgänge.</p><?php else: ?>
+  <table>
+    <?php foreach ($recent as $r): ?>
+    <tr><td class="nowrap"><?= e(date_de($r['created_at'], true)) ?></td><td><?= e($r['user_name'] ?? 'System') ?></td><td><?= e($r['action']) ?></td><td><?= e($r['details']) ?></td></tr>
+    <?php endforeach; ?>
+  </table>
+  <?php endif; ?>
+</section>

@@ -1,0 +1,3 @@
+# Aufruf des Ordners leitet auf public/ weiter (siehe index.php).
+# app/, config/, storage/, migrations/, tests/ sind über eigene .htaccess gesperrt.
+DirectoryIndex index.php

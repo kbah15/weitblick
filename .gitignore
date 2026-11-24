@@ -1,0 +1,4 @@
+admincenter/config/config.php
+admincenter/storage/logs/*
+!admincenter/storage/logs/.gitkeep
+*.zip
