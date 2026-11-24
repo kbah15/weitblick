@@ -1,0 +1,7 @@
+# Hier liegen nur Bilder (z. B. Logo für E-Mails). Skripte werden nie ausgeführt.
+<FilesMatch "\.(php|phtml|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>

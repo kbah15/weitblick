@@ -105,3 +105,11 @@ code.key, pre.key { font-size: 1.05rem; font-weight: 600; letter-spacing: .05em;
   .facts { grid-template-columns: 1fr; }
 }
 .top .me button.link { color: #fff; }
+
+/* 1.1.0 E-Mail-Designer */
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 20px; align-items: start; }
+.mail-preview { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.mail-preview.tall { height: 640px; }
+textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; font-weight: 400; }
+input[type=color] { height: 40px; padding: 2px; }
+.logo-preview { max-height: 56px; max-width: 240px; background: #fff; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }

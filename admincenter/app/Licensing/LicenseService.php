@@ -254,21 +254,14 @@ final class LicenseService
             throw new LicenseException('Schlüssel passt nicht zur Lizenz.');
         }
         $until = $row['valid_until'] ? date('d.m.Y', (int) strtotime((string) $row['valid_until'])) : 'unbefristet';
-        $body = sprintf(
-            "Guten Tag,\n\nhier ist Ihr Lizenzschlüssel für %s.\n\n"
-            . "E-Mail-Adresse:   %s\nLizenzschlüssel:  %s\nEdition:          %s\nGültig bis:       %s\nKunde:            %s\n\n"
-            . "So aktivieren Sie die Lizenz: Öffnen Sie %s, gehen Sie auf „Lizenz“ und geben Sie diese E-Mail-Adresse und den Schlüssel ein.\n\n"
-            . "Der Schlüssel gilt nur zusammen mit dieser E-Mail-Adresse. Bitte geben Sie ihn nicht weiter.\n\n"
-            . "Freundliche Grüße\nWEITBLICK\n",
-            $row['product_name'],
-            $row['email'],
-            LicenseKey::normalize($plainKey),
-            $row['edition'],
-            $until,
-            $row['customer_name'],
-            $row['product_name']
-        );
-        $ok = Mailer::send((string) $row['email'], 'Ihr Lizenzschlüssel für ' . $row['product_name'], $body);
+        $ok = Mailer::sendTemplate((string) $row['email'], 'license_key', [
+            'produkt' => (string) $row['product_name'],
+            'email' => (string) $row['email'],
+            'lizenzschluessel' => LicenseKey::normalize($plainKey),
+            'edition' => (string) $row['edition'],
+            'gueltig_bis' => $until,
+            'kunde' => (string) $row['customer_name'],
+        ]);
         if ($ok) {
             Db::update('licenses', $licenseId, ['sent_at' => Db::now()]);
             Audit::log('lizenz_versendet', 'license', $licenseId, (string) $row['email']);
