@@ -21,6 +21,12 @@ use Admincenter\Calendar\CalendarException;
 use Admincenter\Calendar\CalendarService as Cal;
 use Admincenter\Calendar\IcsParser;
 use Admincenter\Core\Secret;
+use Admincenter\Pdf\PdfDocument;
+use Admincenter\Sales\Company;
+use Admincenter\Sales\PriceList;
+use Admincenter\Sales\QuotePdf;
+use Admincenter\Sales\SalesException;
+use Admincenter\Sales\SalesService as Sales;
 use Admincenter\Core\Totp;
 use Admincenter\Inquiries\ImapClient;
 use Admincenter\Inquiries\InquiryException;
@@ -116,7 +122,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -731,6 +737,222 @@ test('Export als Kalender-Abo (ICS) für Outlook und Google', function () {
     $evs = (new IcsParser(new DateTimeZone('Europe/Vienna')))->events($ics, vie('today'), vie('today')->modify('+30 days'));
     $titles = array_column($evs, 'title');
     ok(in_array('Besprechung; Angebot, ELINA – sehr langer Titel damit die Zeile gefaltet werden muss ÄÖÜ', $titles, true), 'Rundreise');
+});
+
+echo "Angebote und Aufträge\n";
+
+test('Zahlen und Beträge: deutsche Eingabe, Rundung, Steuer je Satz, Rabatt', function () {
+    eq(1234.5, Sales::number('1.234,50'));
+    eq(1234.5, Sales::number('1234.5'));
+    eq(12.0, Sales::number('€ 12'));
+    eq('€ 1.234,50', Sales::money(1234.5));
+    eq('2,5', Sales::qty('2.50'));
+    eq('12', Sales::qty('12.00'));
+    $c = Sales::calculate([
+        ['description' => 'SafetyHub Lizenz', 'quantity' => '12', 'unit' => 'Lizenz', 'unit_price' => '199,00', 'discount_pct' => '10', 'tax_rate' => '20'],
+        ['description' => 'Schulung', 'quantity' => '1,5', 'unit' => 'Tag', 'unit_price' => '890', 'discount_pct' => '', 'tax_rate' => '20'],
+        ['description' => 'Fachbuch', 'quantity' => '2', 'unit_price' => '24,90', 'tax_rate' => '10'],
+        ['description' => '', 'unit_price' => ''],
+    ], false);
+    eq(3, count($c['items']), 'leere Zeile fällt weg');
+    eq(2149.2, $c['items'][0]['line_net']);
+    eq(1335.0, $c['items'][1]['line_net']);
+    eq(3534.0, $c['net']);
+    eq(['10.00' => ['net' => 49.8, 'tax' => 4.98], '20.00' => ['net' => 3484.2, 'tax' => 696.84]], $c['taxes']);
+    eq(701.82, $c['tax']);
+    eq(4235.82, $c['gross']);
+    $k = Sales::calculate([['description' => 'X', 'quantity' => '1', 'unit_price' => '100', 'tax_rate' => '20']], true);
+    eq(0.0, $k['tax'], 'Kleinunternehmer');
+    try {
+        Sales::calculate([['description' => '', 'quantity' => '1', 'unit_price' => '50']], false);
+        ok(false);
+    } catch (SalesException $e) {
+        ok(str_contains($e->getMessage(), 'Beschreibung'));
+    }
+});
+
+test('PDF-Schreiber: gültiges PDF, Umlaute und €, Umbruch, mehrere Seiten', function () {
+    $pdf = new PdfDocument('Test');
+    $pdf->addPage();
+    $pdf->text(50, 50, 'Grüße – 1.234,50 € (Prüfung)', 10);
+    $max = $pdf->width('Satz zum Umbrechen', 10) + 1;
+    $lines = $pdf->wrap('Ein recht langer Satz zum Umbrechen', $max, 10);
+    ok(count($lines) >= 2, 'Text wird umgebrochen');
+    foreach ($lines as $l) {
+        ok($pdf->width($l, 10) <= $max, 'Zeile passt: ' . $l);
+    }
+    eq('Ein recht langer Satz zum Umbrechen', implode(' ', $lines));
+    ok($pdf->width('WWW', 10, true) > $pdf->width('iii', 10, true));
+    $pdf->addPage();
+    $pdf->text(50, 50, 'Seite 2', 10);
+    $out = $pdf->output();
+    ok(str_starts_with($out, '%PDF-1.4'));
+    ok(str_ends_with($out, "%%EOF\n"));
+    ok(str_contains($out, '/Count 2'));
+    preg_match('/startxref\n(\d+)/', $out, $m);
+    eq('xref', substr($out, (int) $m[1], 4), 'xref-Offset stimmt');
+    $first = (string) gzuncompress((string) substr($out, strpos($out, "stream\n", strpos($out, '8 0 obj')) + 7, (int) preg_replace('/.*\/Length (\d+).*/s', '$1', substr($out, strpos($out, '8 0 obj'), 80))));
+    ok(str_contains($first, "Gr\xFC\xDFe \x96 1.234,50 \x80 \\(Pr\xFCfung\\)"), 'WinAnsi und Klammern maskiert');
+});
+
+test('Angebot aus Anfrage: Nummer, Positionen, PDF, Versand mit Anhang und Link', function () {
+    Mailer::$sent = [];
+    Settings::set('company.name', 'WEITBLICK');
+    Settings::set('company.address', "Seestraße 1\n4864 Attersee");
+    Settings::set('company.uid', 'ATU12345678');
+    Settings::set('company.iban', 'AT00 1234 5678 9012 3456');
+    $inq = I::create(['name' => 'Anna Muster', 'company' => 'Musterfirma GmbH', 'email' => 'anna@muster.at', 'message' => 'Angebot SafetyHub bitte'], 'manual');
+    Mailer::$sent = [];
+    $rows = [];
+    for ($n = 1; $n <= 30; $n++) {
+        $rows[] = ['description' => "Position $n mit einer etwas längeren Beschreibung, die im PDF umgebrochen werden muss – inkl. Umlauten äöü", 'quantity' => '1', 'unit' => 'Stk.', 'unit_price' => '10', 'tax_rate' => '20'];
+    }
+    $id = Sales::saveQuote(null, ['title' => 'SafetyHub für 12 Mitarbeiter', 'recipient' => "Musterfirma GmbH\nz. H. Anna Muster\nHauptplatz 1\n4020 Linz", 'email' => 'anna@muster.at', 'inquiry_id' => $inq, 'quote_date' => '2026-11-24', 'valid_until' => date('Y-m-d', strtotime('+30 days'))], $rows, null);
+    $q = Sales::quote($id);
+    eq(sprintf('AN-%s-0001', date('Y')), $q['number']);
+    eq('draft', $q['status']);
+    eq('300.00', $q['net_total']);
+    eq('360.00', $q['gross_total']);
+    $id2 = Sales::saveQuote(null, ['title' => 'Zweites', 'recipient' => 'X'], [['description' => 'A', 'quantity' => '1', 'unit_price' => '1']], null);
+    eq(sprintf('AN-%s-0002', date('Y')), Sales::quote($id2)['number'], 'fortlaufend');
+    $pdf = QuotePdf::render($id);
+    ok(str_starts_with($pdf, '%PDF'));
+    ok(preg_match('/\/Count (\d+)/', $pdf, $m) === 1 && (int) $m[1] >= 2, 'mehrseitig');
+    $_SERVER['HTTP_HOST'] = 'admin.weitblick.test';
+    Sales::send($id, 'anna@muster.at', null);
+    $m = Mailer::$sent[0];
+    eq('anna@muster.at', $m['to']);
+    eq('Ihr Angebot ' . $q['number'] . ': SafetyHub für 12 Mitarbeiter', $m['subject']);
+    eq($q['number'] . '.pdf', $m['attachments'][0]['name']);
+    ok(str_starts_with($m['attachments'][0]['data'], '%PDF'));
+    ok(str_contains($m['headers']['Content-Type'], 'multipart/mixed'));
+    ok(str_contains((string) $m['html'], $q['public_token']), 'Link zum Online-Angebot');
+    eq('sent', Sales::quote($id)['status']);
+    eq('waiting', I::find($inq)['status'], 'Anfrage wartet auf Kunden');
+    ok(str_contains((string) end(I::events($inq))['body'], $q['number']), 'Notiz in der Anfrage');
+});
+
+test('Online annehmen: Auftrag entsteht, Team wird benachrichtigt, kein zweites Mal', function () {
+    Mailer::$sent = [];
+    $q = Sales::quoteByToken((string) Db::value("SELECT public_token FROM quotes WHERE status = 'sent' LIMIT 1"));
+    ok($q !== null);
+    eq(null, Sales::quoteByToken('kaputt'));
+    eq(null, Sales::quoteByToken(str_repeat('0', 48)));
+    $orderId = Sales::decide((int) $q['id'], true, 'Anna Muster: Start im Jänner', null, true);
+    $o = Sales::order((int) $orderId);
+    eq(sprintf('AU-%s-0001', date('Y')), $o['number']);
+    eq('open', $o['status']);
+    eq('360.00', $o['gross_total']);
+    eq((int) $q['id'], (int) $o['quote_id']);
+    eq('accepted', Sales::quote((int) $q['id'])['status']);
+    eq('done', I::find((int) $q['inquiry_id'])['status']);
+    ok(count(Mailer::$sent) >= 1 && str_contains(Mailer::$sent[0]['subject'], 'angenommen'), 'Team informiert');
+    try {
+        Sales::decide((int) $q['id'], true, '', null, true);
+        ok(false);
+    } catch (SalesException $e) {
+        ok(str_contains($e->getMessage(), 'bereits entschieden'));
+    }
+    try {
+        Sales::saveQuote((int) $q['id'], ['title' => 'x', 'recipient' => 'y'], [['description' => 'a', 'unit_price' => '1']], null);
+        ok(false);
+    } catch (SalesException $e) {
+        ok(str_contains($e->getMessage(), 'nicht mehr geändert'));
+    }
+    eq((int) $orderId, Sales::createOrderFromQuote((int) $q['id'], null), 'kein doppelter Auftrag');
+    $copy = Sales::copyQuote((int) $q['id'], null);
+    eq('draft', Sales::quote($copy)['status']);
+    eq(30, count(Sales::items($copy)));
+});
+
+test('Abgelaufenes oder nicht gesendetes Angebot kann online nicht angenommen werden; Auftrag bearbeiten', function () {
+    $id = Sales::saveQuote(null, ['title' => 'Alt', 'recipient' => 'Firma', 'quote_date' => '2026-01-01', 'valid_until' => '2026-01-31'], [['description' => 'A', 'quantity' => '1', 'unit_price' => '100']], null);
+    try {
+        Sales::decide($id, true, 'x', null, true);
+        ok(false, 'Entwurf');
+    } catch (SalesException) {
+    }
+    Db::run("UPDATE quotes SET status = 'sent' WHERE id = ?", [$id]);
+    ok(Sales::expired(Sales::quote($id)));
+    try {
+        Sales::decide($id, true, 'x', null, true);
+        ok(false, 'abgelaufen');
+    } catch (SalesException $e) {
+        ok(str_contains($e->getMessage(), 'nicht mehr angenommen'));
+    }
+    Sales::decide($id, false, 'zu teuer', null);
+    eq('declined', Sales::quote($id)['status']);
+    $oid = Sales::saveOrder(null, ['title' => 'Wartung 2027', 'net_total' => '1.000,00', 'due_date' => '2027-01-15'], null);
+    $o = Sales::order($oid);
+    eq('1000.00', $o['net_total']);
+    eq('1200.00', $o['gross_total'], 'brutto aus Steuersatz');
+    Sales::saveOrder($oid, ['title' => 'Wartung 2027', 'status' => 'done', 'net_total' => '1000', 'gross_total' => '1200'], null);
+    ok(Sales::order($oid)['done_at'] !== null);
+});
+
+test('Kleinunternehmer: keine Umsatzsteuer, Hinweis im PDF', function () {
+    Settings::set('company.small_business', '1');
+    $id = Sales::saveQuote(null, ['title' => 'Klein', 'recipient' => 'Firma'], [['description' => 'Beratung', 'quantity' => '2', 'unit' => 'Std.', 'unit_price' => '80', 'tax_rate' => '20']], null);
+    $q = Sales::quote($id);
+    eq('160.00', $q['gross_total']);
+    eq('1', (string) $q['small_business']);
+    $pdf = QuotePdf::render($id);
+    $text = '';
+    preg_match_all('/stream\n(.*?)\nendstream/s', $pdf, $mm);
+    foreach ($mm[1] as $st) {
+        $d = @gzuncompress($st);
+        if ($d !== false) {
+            $text .= $d;
+        }
+    }
+    ok(str_contains($text, 'Kleinunternehmer'), 'Hinweis im PDF');
+    Settings::set('company.small_business', '0');
+    eq(20.0, Company::taxRate());
+});
+
+test('Preisliste: Staffelpreise je Edition und Abrechnung, Einrichtungsgebühr', function () {
+    $pid = product('SAFETYHUB');
+    PriceList::save($pid, [
+        ['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '1', 'unit_price' => '99'],
+        ['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '10', 'unit_price' => '79,50'],
+        ['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '5', 'unit_price' => '89'],
+        ['edition' => 'BUSINESS', 'billing' => 'month', 'min_seats' => '1', 'unit_price' => '12'],
+        ['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '', 'unit_price' => ''],
+    ], '290');
+    eq(99.0, PriceList::price($pid, 'STANDARD', 1));
+    eq(99.0, PriceList::price($pid, 'STANDARD', 4));
+    eq(89.0, PriceList::price($pid, 'STANDARD', 5));
+    eq(79.5, PriceList::price($pid, 'STANDARD', 12));
+    eq(null, PriceList::price($pid, 'BUSINESS', 3));
+    eq(12.0, PriceList::price($pid, 'business', 3, 'month'));
+    eq([1, 5, 10, 1], array_map(static fn ($r) => (int) $r['min_seats'], PriceList::tiers($pid)));
+    eq('ab € 12,00 / Lizenz/Monat', PriceList::summary($pid));
+    $opts = array_values(array_filter(PriceList::options(), static fn ($o) => $o['product_id'] === $pid));
+    eq(2, count($opts));
+    eq('SafetyHub Standard – Jahreslizenz', $opts[0]['name']);
+    eq('Lizenz/Jahr', $opts[0]['unit']);
+    eq(290.0, $opts[0]['setup_fee']);
+    eq(79.5, PriceList::fromTiers($opts[0]['tiers'], 25));
+    eq(null, PriceList::fromTiers([], 1));
+    // Fehler: doppelte Staffel, fehlender Einstiegspreis, unbekannte Edition; alte Liste bleibt
+    foreach ([
+        [['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '1', 'unit_price' => '1'], ['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '1', 'unit_price' => '2']],
+        [['edition' => 'STANDARD', 'billing' => 'year', 'min_seats' => '5', 'unit_price' => '1']],
+        [['edition' => 'INTERN', 'billing' => 'year', 'min_seats' => '1', 'unit_price' => '1']],
+    ] as $bad) {
+        $thrown = false;
+        try {
+            PriceList::save($pid, $bad, '');
+        } catch (SalesException) {
+            $thrown = true;
+        }
+        ok($thrown, 'ungültige Preisliste abgelehnt');
+    }
+    eq(4, count(PriceList::tiers($pid)));
+    // leeren
+    PriceList::save($pid, [], '');
+    eq([], PriceList::tiers($pid));
+    eq(null, Db::value('SELECT setup_fee FROM products WHERE id = ?', [$pid]));
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

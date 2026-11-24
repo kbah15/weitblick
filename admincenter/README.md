@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.3.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen** und **Kalender**.
+Zentrale Steuerplattform von WEITBLICK. Version **1.4.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender** und **Angebote & Aufträge**.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -14,7 +14,9 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - **E-Mail-Designer:** Logo, Farben, Absender und Fußzeile für alle Mails; Vorlagen je Anlass mit Platzhaltern, Vorschau und Testversand.
 - **Anfragen:** Eingang aus dem Website-Formular, aus einem E-Mail-Postfach (IMAP) und manuell erfasst. Benachrichtigung ans Team, Eingangsbestätigung, Status, Zuständigkeit, Notizen, Antwort direkt aus dem Admincenter, Kunde aus Anfrage anlegen → [docs/ANFRAGEN.md](docs/ANFRAGEN.md).
 - **Kalender:** eigene Termine (auch zu Anfragen und Kunden), Wochen- und Monatsansicht, Outlook/Microsoft 365 und Google Kalender per ICS-Abo eingebunden, Admincenter-Termine als Abo für Outlook, Google und Handy, Termine von heute und morgen im Cockpit → [docs/KALENDER.md](docs/KALENDER.md).
-- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Angebote & Aufträge (1.4.0), JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
+- **Preisliste für Lizenzen:** Staffelpreise je Produkt, Edition und Abrechnung plus Einrichtungsgebühr, werden im Angebot automatisch eingesetzt.
+- **Angebote & Aufträge:** Angebot aus Anfrage oder für einen Kunden mit Positionen, Mengen, Rabatt und Umsatzsteuer (auch Kleinunternehmer), PDF mit Logo und Firmendaten, Versand per E-Mail mit PDF und Link, Online-Annahme durch den Kunden, daraus automatisch ein Auftrag mit Status und Fälligkeit. Rechnungen bleiben im bestehenden Programm → [docs/ANGEBOTE.md](docs/ANGEBOTE.md).
+- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen
 
@@ -51,8 +53,10 @@ app/Core/        Datenbank, Anmeldung, Sitzung, CSRF, TOTP, Protokoll, Router, M
 app/Licensing/   Lizenzlogik: Schlüssel, Signatur, LicenseService
 app/Inquiries/   Anfragen: InquiryService, Postfach-Abruf (IMAP ohne PHP-Erweiterung), MIME-Leser
 app/Calendar/    Kalender: CalendarService, ICS-Leser mit Serienterminen
+app/Sales/       Angebote & Aufträge: SalesService, Preisliste, Angebots-PDF, Online-Angebot, Firmendaten
+app/Pdf/         Kleiner PDF-Schreiber ohne Fremdbibliothek
 app/Mail/        E-Mail-Designer: Gestaltung, Vorlagen, HTML-Mail
-app/Modules/     Cockpit, Anfragen, Kalender, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
+app/Modules/     Cockpit, Anfragen, Kalender, Angebote & Aufträge, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
 app/Views/       HTML-Vorlagen
 migrations/      SQL-Dateien, laufen der Reihe nach genau einmal
 clients/php/     Lizenz-Client zum Einbinden in PHP-Produkte

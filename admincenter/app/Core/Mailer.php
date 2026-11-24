@@ -12,10 +12,11 @@ use Admincenter\Mail\MailDesign;
  */
 final class Mailer
 {
-    /** @var list<array{to: string, subject: string, body: string, html: ?string, headers: array<string, string>}> */
+    /** @var list<array{to: string, subject: string, body: string, html: ?string, headers: array<string, string>, attachments: list<array{name: string, type: string, data: string}>}> */
     public static array $sent = [];
 
-    public static function send(string $to, string $subject, string $text, ?string $html = null, ?string $replyTo = null): bool
+    /** @param list<array{name: string, type: string, data: string}> $attachments */
+    public static function send(string $to, string $subject, string $text, ?string $html = null, ?string $replyTo = null, array $attachments = []): bool
     {
         $to = trim($to);
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
@@ -35,25 +36,30 @@ final class Mailer
             'X-Weitblick-Admincenter' => AC_VERSION,
         ];
 
-        if ($html === null) {
+        if ($html === null && !$attachments) {
             $headers['Content-Type'] = 'text/plain; charset=UTF-8';
             $headers['Content-Transfer-Encoding'] = '8bit';
             $body = $text;
         } else {
-            $boundary = 'wb_' . bin2hex(random_bytes(12));
-            $headers['Content-Type'] = 'multipart/alternative; boundary="' . $boundary . '"';
-            $body = "--$boundary\r\n"
-                . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-                . chunk_split(base64_encode($text))
-                . "--$boundary\r\n"
-                . "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-                . chunk_split(base64_encode($html))
-                . "--$boundary--\r\n";
+            [$type, $body] = self::alternative($text, $html);
+            if ($attachments) {
+                $mixed = 'wbm_' . bin2hex(random_bytes(12));
+                $parts = "--$mixed\r\nContent-Type: $type\r\n\r\n$body";
+                foreach ($attachments as $a) {
+                    $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $a['name']) ?: 'anhang';
+                    $mime = preg_match('#^[a-z]+/[a-z0-9.+-]+$#i', $a['type']) ? $a['type'] : 'application/octet-stream';
+                    $parts .= "--$mixed\r\nContent-Type: $mime; name=\"$name\"\r\nContent-Disposition: attachment; filename=\"$name\"\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+                        . chunk_split(base64_encode($a['data']));
+                }
+                $type = 'multipart/mixed; boundary="' . $mixed . '"';
+                $body = $parts . "--$mixed--\r\n";
+            }
+            $headers['Content-Type'] = $type;
         }
 
         $driver = (string) Config::get('mail.driver', 'mail');
         if ($driver === 'memory') {
-            self::$sent[] = ['to' => $to, 'subject' => $subject, 'body' => $text, 'html' => $html, 'headers' => $headers];
+            self::$sent[] = ['to' => $to, 'subject' => $subject, 'body' => $text, 'html' => $html, 'headers' => $headers, 'attachments' => $attachments];
             return true;
         }
         if ($driver === 'log') {
@@ -65,10 +71,32 @@ final class Mailer
         return mail($to, $encodedSubject, $body, $headers, $params);
     }
 
-    /** Vorlage rendern und senden. @param array<string, string> $vars */
-    public static function sendTemplate(string $to, string $templateKey, array $vars, ?string $replyTo = null): bool
+    /**
+     * Vorlage rendern und senden.
+     * @param array<string, string> $vars
+     * @param list<array{name: string, type: string, data: string}> $attachments
+     */
+    public static function sendTemplate(string $to, string $templateKey, array $vars, ?string $replyTo = null, array $attachments = []): bool
     {
         $mail = \Admincenter\Mail\MailTemplates::render($templateKey, $vars);
-        return self::send($to, $mail['subject'], $mail['text'], $mail['html'], $replyTo);
+        return self::send($to, $mail['subject'], $mail['text'], $mail['html'], $replyTo, $attachments);
+    }
+
+    /** @return array{0: string, 1: string} Content-Type und Inhalt (Text, optional mit HTML) */
+    private static function alternative(string $text, ?string $html): array
+    {
+        if ($html === null) {
+            // nur innerhalb von multipart/mixed verwendet: Kodierungs-Header hängt am Typ
+            return ["text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64", chunk_split(base64_encode($text))];
+        }
+        $boundary = 'wb_' . bin2hex(random_bytes(12));
+        $body = "--$boundary\r\n"
+            . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+            . chunk_split(base64_encode($text))
+            . "--$boundary\r\n"
+            . "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+            . chunk_split(base64_encode($html))
+            . "--$boundary--\r\n";
+        return ['multipart/alternative; boundary="' . $boundary . '"', $body];
     }
 }

@@ -2,6 +2,25 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.4.0 – 24.11.2026 · Neue Funktion: Angebote & Aufträge
+
+**Neu**
+- Menüpunkte **Angebote** und **Aufträge**. Nummern `AN-2026-0001` und `AU-2026-0001`.
+- **Angebot erstellen** aus einer Anfrage (Kunde, Betreff und Anfrage sind vorausgefüllt), beim Kunden oder frei. Positionen mit Menge, Einheit, Einzelpreis, Rabatt und Steuersatz je Position, Gültigkeit, Einleitung und Schlusstext. Summen rechnen live mit.
+- **Angebots-PDF** mit Logo aus dem E-Mail-Designer, Briefkopf, Fußzeile mit Bank und UID, Seitenzahlen und Seitenumbruch bei langen Angeboten. Ohne Fremdbibliothek.
+- **Versand per E-Mail** mit PDF im Anhang und Link zum **Online-Angebot**. Der Kunde kann dort annehmen oder ablehnen (mit Nachricht); das Team bekommt eine Mail. Neue Vorlagen „Angebot: Versand an den Kunden“ und „Angebot: Kunde hat entschieden“ im E-Mail-Designer.
+- **Annahme erzeugt automatisch einen Auftrag** (online oder per Knopf). Aufträge mit Status Offen, In Arbeit, Erledigt, Storniert, Fälligkeit und Notizen; auch ohne Angebot anlegbar.
+- Angebot kopieren, abgelaufene Angebote werden markiert, Anfrage wechselt beim Versand auf „Wartet auf Kunden“ und nach der Annahme auf „Erledigt“.
+- **Preisliste für Lizenzen** unter Produkte → Preise: Staffelpreise je Edition (Standard, Business) und Abrechnung (pro Jahr, pro Monat, einmalig), z. B. ab 1, ab 5, ab 10 Lizenzen, dazu optional eine einmalige Einrichtungsgebühr. Im Angebot Produkt und Edition wählen: Bezeichnung, Einheit und Staffelpreis werden eingesetzt und passen sich bei geänderter Anzahl an, die Einrichtung kommt als eigene Position dazu. Ein von Hand geänderter Preis bleibt stehen.
+- **Firmendaten** unter Angebote → Firmendaten: Adresse, Kontakt, UID, Firmenbuch, Bank, Steuersatz, Kleinunternehmerregelung, Gültigkeit, Zahlungsbedingungen, Standardtexte.
+- Cockpit zeigt offene Angebote, laufende Aufträge und bald ablaufende Angebote; Anfrage und Kunde zeigen ihre Angebote und Aufträge.
+
+**Datenbank:** `005_angebote_auftraege.sql` (neue Tabellen `quotes`, `quote_items`, `orders`) und `006_preise.sql` (neue Tabelle `product_prices`, Spalte `products.setup_fee`), laufen beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Danach unter Angebote → Firmendaten Adresse, UID und Bank eintragen und unter Produkte → Preise die Preislisten.
+
+**Tests:** 45 bestanden.
+
 ## 1.3.0 – 24.11.2026 · Neue Funktion: Kalender
 
 **Neu**

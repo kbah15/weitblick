@@ -35,6 +35,26 @@ final class MailTemplates
         'quelle' => 'Website, E-Mail oder Manuell',
     ];
 
+    private const QUOTE_PLACEHOLDERS = [
+        'nummer' => 'Angebotsnummer, z. B. AN-2026-0001',
+        'titel' => 'Titel des Angebots',
+        'empfaenger' => 'erste Zeile des Empfängers (Firma)',
+        'betrag' => 'Gesamtbetrag brutto',
+        'netto' => 'Summe netto',
+        'gueltig_bis' => 'Ablauf des Angebots',
+        'link' => 'Link zum Online-Angebot (ansehen und annehmen)',
+    ];
+
+    private const QUOTE_SAMPLE = [
+        'nummer' => 'AN-2026-0001',
+        'titel' => 'SafetyHub für 12 Mitarbeiter',
+        'empfaenger' => 'Musterfirma GmbH',
+        'betrag' => '€ 2.880,00',
+        'netto' => '€ 2.400,00',
+        'gueltig_bis' => '31.12.2026',
+        'link' => 'https://weitblick.at/admincenter/',
+    ];
+
     private const INQUIRY_SAMPLE = [
         'nummer' => 'A-2026-0007',
         'name' => 'Anna Muster',
@@ -108,6 +128,30 @@ Anna Muster",
                     . "Freundliche Grüße\n{{firma}}",
                 'placeholders' => self::INQUIRY_PLACEHOLDERS,
                 'sample' => self::INQUIRY_SAMPLE,
+            ],
+            'quote_send' => [
+                'name' => 'Angebot: Versand an den Kunden',
+                'description' => 'Geht mit dem Angebot als PDF-Anhang an den Kunden. Über die Schaltfläche kann er das Angebot online ansehen und annehmen.',
+                'subject' => 'Ihr Angebot {{nummer}}: {{titel}}',
+                'body' => "Guten Tag,\n\n"
+                    . "vielen Dank für Ihr Interesse. Im Anhang finden Sie unser Angebot **{{titel}}**.\n\n"
+                    . "[[box]]\nAngebot: {{nummer}}\nGesamtbetrag: {{betrag}}\nGültig bis: {{gueltig_bis}}\n[[/box]]\n\n"
+                    . "Sie können das Angebot auch online ansehen und mit einem Klick annehmen:\n\n"
+                    . "[[button Angebot ansehen und annehmen | {{link}}]]\n\n"
+                    . "Bei Fragen antworten Sie einfach auf diese E-Mail.\n\n"
+                    . "Freundliche Grüße\n{{firma}}",
+                'placeholders' => self::QUOTE_PLACEHOLDERS,
+                'sample' => self::QUOTE_SAMPLE,
+            ],
+            'quote_decided' => [
+                'name' => 'Angebot: Kunde hat entschieden',
+                'description' => 'Geht ans Team, wenn ein Kunde ein Angebot online annimmt oder ablehnt. Beim Annehmen wird automatisch ein Auftrag angelegt.',
+                'subject' => 'Angebot {{nummer}} {{entscheidung}}: {{titel}}',
+                'body' => "Der Kunde hat das Angebot **{{nummer}}** online **{{entscheidung}}**.\n\n"
+                    . "[[box]]\nAngebot: {{nummer}}\nTitel: {{titel}}\nKunde: {{empfaenger}}\nGesamtbetrag: {{betrag}}\nBemerkung: {{bemerkung}}\n[[/box]]\n\n"
+                    . "[[button Angebot öffnen | {{admin_link}}]]",
+                'placeholders' => self::QUOTE_PLACEHOLDERS + ['entscheidung' => '„angenommen“ oder „abgelehnt“', 'bemerkung' => 'Bemerkung des Kunden', 'admin_link' => 'Link zum Angebot im Admincenter'],
+                'sample' => self::QUOTE_SAMPLE + ['entscheidung' => 'angenommen', 'bemerkung' => 'Bitte Start im Jänner', 'admin_link' => 'https://weitblick.at/admincenter/'],
             ],
             'inquiry_reply' => [
                 'name' => 'Anfrage: Antwort',
