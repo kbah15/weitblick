@@ -5,6 +5,10 @@ namespace Admincenter\Pages;
 
 use Admincenter\Core\Http;
 use Admincenter\Core\RateLimit;
+use Admincenter\Core\Settings;
+use Admincenter\Inquiries\InquiryException;
+use Admincenter\Inquiries\InquiryService;
+use Admincenter\Inquiries\MailboxFetcher;
 use Admincenter\Licensing\LicenseService;
 use Admincenter\Licensing\Signer;
 
@@ -12,7 +16,10 @@ use Admincenter\Licensing\Signer;
  * Lizenz-API für WEITBLICK-Produkte.
  *   POST /api/v1/license/validate   – Lizenz prüfen und Installation aktivieren
  *   GET  /api/v1/public-key         – öffentlicher Schlüssel zum Prüfen der Signatur
- * Details: docs/LIZENZ-API.md
+ * Anfragen (1.2.0):
+ *   POST /api/v1/anfrage            – Website-Formular schickt eine Anfrage
+ *   GET  /api/v1/cron/anfragen      – Postfach abrufen (für einen Cronjob, mit ?token=)
+ * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md
  */
 final class Api
 {
@@ -25,6 +32,12 @@ final class Api
             }
             if ($method === 'POST' && $path === '/api/v1/license/validate') {
                 self::validate();
+            }
+            if ($path === '/api/v1/anfrage') {
+                self::inquiry($method);
+            }
+            if ($method === 'GET' && $path === '/api/v1/cron/anfragen') {
+                self::cron();
             }
             Http::json(['error' => 'not_found'], 404);
         } catch (\Throwable $e) {
@@ -58,5 +71,91 @@ final class Api
             RateLimit::hit('api', $ip);
         }
         Http::json($result, $result['valid'] ? 200 : 403);
+    }
+
+    /** Website-Formular: als normales HTML-Formular (Weiterleitung auf die Danke-Seite) oder per fetch() mit JSON. */
+    private static function inquiry(string $method): void
+    {
+        $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+        if ($origin !== '' && self::originAllowed($origin)) {
+            header('Access-Control-Allow-Origin: ' . $origin);
+            header('Vary: Origin');
+            header('Access-Control-Allow-Methods: POST, OPTIONS');
+            header('Access-Control-Allow-Headers: Content-Type, Accept');
+            header('Access-Control-Max-Age: 86400');
+        }
+        if ($method === 'OPTIONS') {
+            http_response_code(204);
+            exit;
+        }
+        if ($method !== 'POST') {
+            Http::json(['error' => 'method_not_allowed'], 405);
+        }
+        $raw = (string) file_get_contents('php://input');
+        $isJson = str_contains(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json');
+        $in = $isJson ? json_decode($raw, true) : $_POST;
+        $in = is_array($in) ? $in : [];
+        $wantsJson = $isJson || str_contains(strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json');
+
+        $respond = static function (bool $ok, string $error = '', int $status = 200) use ($wantsJson): never {
+            if ($wantsJson) {
+                Http::json($ok ? ['ok' => true] : ['ok' => false, 'error' => $error], $status);
+            }
+            $thanks = Settings::get('inquiry.thanks_url');
+            if ($ok && preg_match('#^https?://#i', $thanks)) {
+                header('Location: ' . $thanks, true, 303);
+                exit;
+            }
+            http_response_code($status);
+            header('Content-Type: text/html; charset=utf-8');
+            $msg = $ok ? 'Vielen Dank! Ihre Anfrage ist bei uns eingegangen. Wir melden uns so bald wie möglich.' : 'Die Anfrage konnte nicht gesendet werden: ' . $error;
+            echo '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anfrage</title>'
+                . '<body style="font-family:system-ui,sans-serif;max-width:560px;margin:48px auto;padding:0 16px;line-height:1.5">'
+                . '<p>' . htmlspecialchars($msg, ENT_QUOTES) . '</p>'
+                . (!$ok ? '<p><a href="javascript:history.back()">Zurück zum Formular</a></p>' : '')
+                . '</body></html>';
+            exit;
+        };
+
+        $formKey = Settings::get('inquiry.form_key');
+        $given = is_string($in['form_key'] ?? null) ? $in['form_key'] : '';
+        if ($formKey === '' || !hash_equals($formKey, $given)) {
+            $respond(false, 'Formular ist nicht freigeschaltet.', 403);
+        }
+        // Spam-Falle: Feld "website" ist im Formular unsichtbar; Menschen lassen es leer
+        if (is_string($in['website'] ?? null) && trim($in['website']) !== '') {
+            $respond(true);
+        }
+        $ip = Http::ip();
+        if (RateLimit::tooMany('inquiry', $ip, 5, 10)) {
+            $respond(false, 'Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.', 429);
+        }
+        RateLimit::hit('inquiry', $ip);
+        try {
+            InquiryService::create($in, 'web');
+        } catch (InquiryException $e) {
+            $respond(false, $e->getMessage(), 422);
+        }
+        $respond(true);
+    }
+
+    private static function originAllowed(string $origin): bool
+    {
+        foreach (preg_split('/[\s,]+/', Settings::get('inquiry.allowed_origins')) ?: [] as $allowed) {
+            if ($allowed !== '' && strcasecmp(rtrim($allowed, '/'), $origin) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Cronjob: Postfach abrufen. Token steht unter Anfragen → Einstellungen. */
+    private static function cron(): void
+    {
+        $token = Settings::get('inquiry.cron_token');
+        if ($token === '' || !hash_equals($token, Http::query('token'))) {
+            Http::json(['error' => 'forbidden'], 403);
+        }
+        Http::json(MailboxFetcher::run());
     }
 }

@@ -65,6 +65,17 @@ final class Http
         return $url;
     }
 
+    /** Vollständige Adresse inkl. Server, z. B. für Links in E-Mails. */
+    public static function absoluteUrl(string $path): string
+    {
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $host = preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?? '';
+        if ($host === '') {
+            return self::url($path);
+        }
+        return ($https ? 'https://' : 'http://') . $host . self::url($path);
+    }
+
     /** Adresse einer echten Datei unter public/, z. B. asset('/assets/app.css'). */
     public static function asset(string $file): string
     {

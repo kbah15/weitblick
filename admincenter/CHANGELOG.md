@@ -2,6 +2,27 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.2.0 – 24.11.2026 · Neue Funktion: Anfragen
+
+**Neu**
+- Menüpunkt **Anfragen** mit Ansichten Offen, Neu, Wartet auf Kunden, Erledigt, Spam und Suche. Jede Anfrage bekommt eine Nummer (`A-2026-0001`).
+- **Website-Formular:** fertiger HTML-Code unter Anfragen → Einstellungen. Schutz über Formular-Schlüssel, unsichtbare Spam-Falle und höchstens 5 Anfragen je 10 Minuten und Absender. Danke-Seite frei wählbar, Versand per JavaScript für freigegebene Websites möglich.
+- **E-Mail-Postfach:** ruft ungelesene Mails per IMAP ab (z. B. anfrage@weitblick.at bei World4You), legt Anfragen an und markiert die Mails als gelesen. Antworten des Kunden mit der Anfragenummer im Betreff landen bei der richtigen Anfrage. Abruf beim Öffnen der Seite (höchstens alle 5 Minuten), per Knopf oder per Cronjob-Adresse. Das Passwort wird verschlüsselt gespeichert. Kein PHP-imap nötig.
+- **Manuell erfassen** für Anrufe und Gespräche.
+- Bearbeiten: Status, Zuständigkeit, interne Notizen, Verlauf, frühere Anfragen desselben Absenders, Kunde verknüpfen oder aus der Anfrage neu anlegen (bekannte E-Mail-Adressen werden automatisch zugeordnet).
+- **Antworten direkt aus der Anfrage**, gestaltet über den E-Mail-Designer, mit Anfragenummer im Betreff.
+- Drei neue Vorlagen im E-Mail-Designer: Benachrichtigung ans Team, Eingangsbestätigung, Antwort.
+- Cockpit zeigt neue und offene Anfragen.
+
+**Verbessert**
+- E-Mail-Kästen lassen Zeilen ohne Wert weg (z. B. „Telefon:“ ohne Nummer).
+
+**Datenbank:** `003_anfragen.sql` (neue Tabellen `inquiries`, `inquiry_events`), läuft beim ersten Aufruf automatisch – auch wenn zuerst das Website-Formular oder die Lizenz-API aufgerufen wird.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Danach unter Anfragen → Einstellungen Postfach und Benachrichtigung eintragen und den Formular-Code auf der Website einbauen.
+
+**Tests:** 32 bestanden.
+
 ## 1.1.0 – 24.11.2026 · Neue Funktion: E-Mail-Designer
 
 **Neu**

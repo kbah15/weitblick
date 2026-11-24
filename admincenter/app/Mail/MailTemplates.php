@@ -23,6 +23,36 @@ final class MailTemplates
         'datum' => 'heutiges Datum',
     ];
 
+    private const INQUIRY_PLACEHOLDERS = [
+        'nummer' => 'Anfragenummer, z. B. A-2026-0007',
+        'name' => 'Name des Absenders',
+        'unternehmen' => 'Unternehmen des Absenders',
+        'email' => 'E-Mail-Adresse des Absenders',
+        'telefon' => 'Telefonnummer',
+        'betreff' => 'Betreff der Anfrage',
+        'nachricht' => 'Text der Anfrage',
+        'produkt' => 'Produkt, falls angegeben',
+        'quelle' => 'Website, E-Mail oder Manuell',
+    ];
+
+    private const INQUIRY_SAMPLE = [
+        'nummer' => 'A-2026-0007',
+        'name' => 'Anna Muster',
+        'unternehmen' => 'Musterfirma GmbH',
+        'email' => 'anna.muster@beispiel.at',
+        'telefon' => '+43 660 1234567',
+        'betreff' => 'Vorführung SafetyHub',
+        'nachricht' => "Hallo,
+
+wir interessieren uns für SafetyHub für 12 Mitarbeiter. Ist eine kurze Vorführung möglich?
+
+Danke und liebe Grüße
+Anna Muster",
+        'produkt' => 'SafetyHub',
+        'quelle' => 'Website',
+        'link' => 'https://weitblick.at/admincenter/',
+    ];
+
     /**
      * @return array<string, array{name: string, description: string, subject: string, body: string, placeholders: array<string, string>, sample: array<string, string>}>
      */
@@ -55,6 +85,39 @@ final class MailTemplates
                     'gueltig_bis' => '31.12.2027',
                     'kunde' => 'Musterfirma GmbH',
                 ],
+            ],
+            'inquiry_notify' => [
+                'name' => 'Anfrage: Benachrichtigung ans Team',
+                'description' => 'Geht an WEITBLICK, sobald eine neue Anfrage eingeht (Website-Formular, Postfach oder manuell erfasst).',
+                'subject' => 'Neue Anfrage {{nummer}}: {{betreff}}',
+                'body' => "Es ist eine neue Anfrage eingegangen.\n\n"
+                    . "[[box]]\nNummer: {{nummer}}\nVon: {{name}}\nUnternehmen: {{unternehmen}}\nE-Mail: {{email}}\nTelefon: {{telefon}}\nProdukt: {{produkt}}\nQuelle: {{quelle}}\n[[/box]]\n\n"
+                    . "**{{betreff}}**\n\n{{nachricht}}\n\n"
+                    . "[[button Anfrage öffnen | {{link}}]]",
+                'placeholders' => self::INQUIRY_PLACEHOLDERS + ['link' => 'Link zur Anfrage im Admincenter'],
+                'sample' => self::INQUIRY_SAMPLE,
+            ],
+            'inquiry_confirmation' => [
+                'name' => 'Anfrage: Eingangsbestätigung',
+                'description' => 'Geht automatisch an den Absender einer neuen Anfrage (abschaltbar unter Anfragen → Einstellungen).',
+                'subject' => 'Ihre Anfrage bei {{firma}} [{{nummer}}]',
+                'body' => "Guten Tag {{name}},\n\n"
+                    . "vielen Dank für Ihre Anfrage. Wir haben sie erhalten und melden uns so bald wie möglich bei Ihnen.\n\n"
+                    . "[[box]]\nAnfragenummer: {{nummer}}\nBetreff: {{betreff}}\n[[/box]]\n\n"
+                    . "Ihre Nachricht:\n{{nachricht}}\n\n"
+                    . "Freundliche Grüße\n{{firma}}",
+                'placeholders' => self::INQUIRY_PLACEHOLDERS,
+                'sample' => self::INQUIRY_SAMPLE,
+            ],
+            'inquiry_reply' => [
+                'name' => 'Anfrage: Antwort',
+                'description' => 'Rahmen für Antworten, die direkt aus einer Anfrage im Admincenter geschrieben werden. {{antwort}} ist der geschriebene Text.',
+                'subject' => 'Re: {{betreff}} [{{nummer}}]',
+                'body' => "{{antwort}}\n\n"
+                    . "Freundliche Grüße\n{{firma}}\n\n"
+                    . "Bitte lassen Sie die Anfragenummer {{nummer}} im Betreff, wenn Sie antworten.",
+                'placeholders' => self::INQUIRY_PLACEHOLDERS + ['antwort' => 'Ihr Antworttext aus dem Admincenter'],
+                'sample' => self::INQUIRY_SAMPLE + ['antwort' => "Guten Tag Frau Muster,\n\ndanke für Ihr Interesse an SafetyHub. Gerne zeigen wir Ihnen das Programm in einem kurzen Online-Termin. Passt Ihnen Donnerstag um 10 Uhr?"],
             ],
         ];
     }

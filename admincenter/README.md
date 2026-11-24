@@ -1,10 +1,10 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.1.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software und **E-Mail-Designer**.
+Zentrale Steuerplattform von WEITBLICK. Version **1.2.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer** und **Anfragen**.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
-## Was 1.0.0 kann
+## Was das Admincenter kann
 
 - **Lizenzpakete** je Produkt und Kunde: 1, 5, 10, 25 oder beliebig viele Lizenzen, Edition, Laufzeit, Geräte je Lizenz.
 - **Jeder Schlüssel ist an eine E-Mail gebunden** (`WB-XXXXX-XXXXX-XXXXX-XXXXX`). Gespeichert wird nur ein Hash, der Klartext wird einmal angezeigt und per E-Mail versendet.
@@ -12,7 +12,8 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - **Lizenz-API** für die Produkte mit Ed25519-signierter Bescheinigung und Kulanzfrist bei Offline-Betrieb → [docs/LIZENZ-API.md](docs/LIZENZ-API.md), fertiger PHP-Client in [clients/php](clients/php/WeitblickLicense.php).
 - Cockpit (ablaufende Pakete, unversendete Lizenzen, letzte Vorgänge), Kunden, Produkte, Protokoll, Benutzer mit Rollen, Zwei-Faktor-Anmeldung (TOTP), System & Update.
 - **E-Mail-Designer:** Logo, Farben, Absender und Fußzeile für alle Mails; Vorlagen je Anlass mit Platzhaltern, Vorschau und Testversand.
-- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Anfragen (1.2.0), Kalender (1.3.0), Angebote & Aufträge (1.4.0), JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
+- **Anfragen:** Eingang aus dem Website-Formular, aus einem E-Mail-Postfach (IMAP) und manuell erfasst. Benachrichtigung ans Team, Eingangsbestätigung, Status, Zuständigkeit, Notizen, Antwort direkt aus dem Admincenter, Kunde aus Anfrage anlegen → [docs/ANFRAGEN.md](docs/ANFRAGEN.md).
+- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Kalender (1.3.0), Angebote & Aufträge (1.4.0), JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen
 
@@ -47,7 +48,9 @@ AC_TEST_DSN="mysql:host=127.0.0.1;dbname=ac_test;charset=utf8mb4" AC_TEST_USER=a
 public/          Webroot: index.php (alle Seiten + API), assets/
 app/Core/        Datenbank, Anmeldung, Sitzung, CSRF, TOTP, Protokoll, Router, Modul-System
 app/Licensing/   Lizenzlogik: Schlüssel, Signatur, LicenseService
-app/Modules/     Cockpit, Kunden, Lizenzen, Produkte, System
+app/Inquiries/   Anfragen: InquiryService, Postfach-Abruf (IMAP ohne PHP-Erweiterung), MIME-Leser
+app/Mail/        E-Mail-Designer: Gestaltung, Vorlagen, HTML-Mail
+app/Modules/     Cockpit, Anfragen, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
 app/Views/       HTML-Vorlagen
 migrations/      SQL-Dateien, laufen der Reihe nach genau einmal
 clients/php/     Lizenz-Client zum Einbinden in PHP-Produkte

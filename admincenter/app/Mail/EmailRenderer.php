@@ -37,6 +37,11 @@ final class EmailRenderer
     public static function text(string $body): string
     {
         $t = preg_replace_callback('/\[\[button\s+([^|\]]+)\|\s*([^\]]+)\]\]/i', static fn (array $m): string => trim($m[1]) . ': ' . trim($m[2]), $body) ?? $body;
+        // Kästen: Zeilen ohne Wert ("Telefon:") weglassen, Markierungen entfernen
+        $t = preg_replace_callback('/\[\[box\]\](.*?)\[\[\/box\]\]\n?/is', static fn (array $m): string => implode("\n", array_filter(
+            explode("\n", trim($m[1])),
+            static fn (string $l): bool => !preg_match('/^[^:]{1,40}:\s*$/u', trim($l))
+        )) . "\n", $t) ?? $t;
         $t = preg_replace('/\[\[\/?box\]\]\n?/i', '', $t) ?? $t;
         $t = str_replace('**', '', $t);
         $footer = MailDesign::get('mail.footer');
@@ -76,8 +81,8 @@ final class EmailRenderer
         $plain = [];
         foreach (explode("\n", $content) as $line) {
             $line = trim($line);
-            if ($line === '') {
-                continue;
+            if ($line === '' || preg_match('/^[^:]{1,40}:$/u', $line)) {
+                continue; // leere Zeile oder Bezeichnung ohne Wert
             }
             if (preg_match('/^([^:]{1,40}):\s*(.+)$/u', $line, $m)) {
                 $rows .= '<tr><td style="padding:4px 16px 4px 0;color:#66717d;white-space:nowrap;vertical-align:top;">' . self::esc($m[1])

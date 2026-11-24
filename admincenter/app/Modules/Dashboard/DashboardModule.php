@@ -8,8 +8,9 @@ use Admincenter\Core\Db;
 use Admincenter\Core\Module;
 use Admincenter\Core\Router;
 use Admincenter\Core\View;
+use Admincenter\Inquiries\MailboxFetcher;
 
-/** Startseite: was heute ansteht. Spätere Module (Anfragen, Kalender, JARVIS) ergänzen hier ihre Kacheln. */
+/** Startseite: was heute ansteht. Spätere Module (Kalender, JARVIS) ergänzen hier ihre Kacheln. */
 final class DashboardModule implements Module
 {
     public function menu(): array
@@ -21,6 +22,11 @@ final class DashboardModule implements Module
     {
         $router->get('/', function (): void {
             Auth::require('viewer');
+            try {
+                MailboxFetcher::runIfDue();
+            } catch (\Throwable $e) {
+                error_log((string) $e);
+            }
             $today = date('Y-m-d');
             $in30 = date('Y-m-d', strtotime('+30 days'));
             View::render('dashboard', [
@@ -37,6 +43,11 @@ final class DashboardModule implements Module
                      ORDER BY p.valid_until",
                     [$today, $in30]
                 ),
+                'inquiries' => Db::all(
+                    "SELECT id, number, name, email, company, subject, status, received_at FROM inquiries
+                     WHERE status IN ('new', 'open') ORDER BY FIELD(status, 'new') DESC, received_at DESC LIMIT 8"
+                ),
+                'newInquiries' => (int) Db::value("SELECT COUNT(*) FROM inquiries WHERE status = 'new'"),
                 'unsent' => (int) Db::value("SELECT COUNT(*) FROM licenses WHERE status = 'active' AND sent_at IS NULL"),
                 'recent' => Db::all(
                     'SELECT a.*, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 10'
