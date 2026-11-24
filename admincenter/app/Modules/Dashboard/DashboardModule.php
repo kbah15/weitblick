@@ -8,9 +8,11 @@ use Admincenter\Core\Db;
 use Admincenter\Core\Module;
 use Admincenter\Core\Router;
 use Admincenter\Core\View;
+use Admincenter\Calendar\CalendarService;
 use Admincenter\Inquiries\MailboxFetcher;
+use Admincenter\Modules\Calendar\CalendarModule;
 
-/** Startseite: was heute ansteht. Spätere Module (Kalender, JARVIS) ergänzen hier ihre Kacheln. */
+/** Startseite: was heute ansteht. Spätere Module (Angebote, JARVIS) ergänzen hier ihre Kacheln. */
 final class DashboardModule implements Module
 {
     public function menu(): array
@@ -24,9 +26,13 @@ final class DashboardModule implements Module
             Auth::require('viewer');
             try {
                 MailboxFetcher::runIfDue();
+                CalendarService::syncDue();
             } catch (\Throwable $e) {
                 error_log((string) $e);
             }
+            $tz = CalendarService::tz();
+            $day0 = new \DateTimeImmutable('today', $tz);
+            $agenda = CalendarModule::byDay(CalendarService::between($day0, $day0->modify('+2 days')), $day0, $day0->modify('+2 days'));
             $today = date('Y-m-d');
             $in30 = date('Y-m-d', strtotime('+30 days'));
             View::render('dashboard', [
@@ -43,6 +49,7 @@ final class DashboardModule implements Module
                      ORDER BY p.valid_until",
                     [$today, $in30]
                 ),
+                'agenda' => $agenda,
                 'inquiries' => Db::all(
                     "SELECT id, number, name, email, company, subject, status, received_at FROM inquiries
                      WHERE status IN ('new', 'open') ORDER BY FIELD(status, 'new') DESC, received_at DESC LIMIT 8"

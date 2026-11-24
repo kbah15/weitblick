@@ -2,6 +2,22 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.3.0 – 24.11.2026 · Neue Funktion: Kalender
+
+**Neu**
+- Menüpunkt **Kalender** mit Wochen- und Monatsansicht (am Handy als Liste).
+- Eigene Termine mit Uhrzeit oder ganztägig (auch mehrtägig), Ort, Notiz, verknüpft mit Kunde und Anfrage. In der Anfrage gibt es „+ Termin anlegen“, beim Kunden stehen seine Anfragen und Termine.
+- **Outlook / Microsoft 365 und Google Kalender** einbinden: veröffentlichte ICS-Adresse eintragen, die Termine erscheinen in eigener Farbe. Abgleich alle 15 Minuten beim Öffnen von Kalender oder Cockpit, per Knopf oder Cronjob. Serientermine, Ausnahmen, verschobene Einzeltermine, Sommerzeit und Outlook-Zeitzonen werden richtig gerechnet. Die Adressen werden verschlüsselt gespeichert.
+- **Admincenter-Termine in Outlook und Google:** geheime Abo-Adresse (ICS) unter Kalender → Einstellungen.
+- Cockpit zeigt die Termine von heute und morgen.
+- Ein Cronjob für alles: `…?r=/api/v1/cron&token=…` ruft Postfach und Kalender ab (die bisherige Adresse `/api/v1/cron/anfragen` geht weiter).
+
+**Datenbank:** `004_kalender.sql` (neue Tabellen `calendar_feeds`, `calendar_events`), läuft beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Danach unter Kalender → „Outlook & Google verbinden“ die Kalender eintragen.
+
+**Tests:** 38 bestanden.
+
 ## 1.2.0 – 24.11.2026 · Neue Funktion: Anfragen
 
 **Neu**

@@ -89,7 +89,7 @@ $snippet = '<form action="' . $formUrl . '" method="post">' . "\n"
 
 <section class="card">
   <h2>Cronjob (optional)</h2>
-  <p class="muted small">Ohne Cronjob ruft das Admincenter das Postfach ab, sobald jemand die Anfragen-Seite öffnet (höchstens alle 5 Minuten). Damit Anfragen auch sonst sofort gemeldet werden, im World4You-Kundenbereich einen Cronjob anlegen, der alle 5 bis 15 Minuten diese Adresse aufruft:</p>
+  <p class="muted small">Ohne Cronjob ruft das Admincenter Postfach und Kalender ab, sobald jemand Cockpit, Anfragen oder Kalender öffnet. Damit Anfragen auch sonst sofort gemeldet werden, im World4You-Kundenbereich einen Cronjob anlegen, der alle 5 bis 15 Minuten diese Adresse aufruft. Er gleicht auch die abonnierten Kalender ab.</p>
   <pre class="snippet"><?= e($cronUrl) ?></pre>
   <form method="post" action="<?= e(url('/anfragen/einstellungen/neuer-schluessel')) ?>" data-confirm="Neue Cronjob-Adresse erzeugen? Die alte funktioniert danach nicht mehr.">
     <?= csrf() ?><input type="hidden" name="which" value="cron"><button class="link">Neue Cronjob-Adresse erzeugen</button>

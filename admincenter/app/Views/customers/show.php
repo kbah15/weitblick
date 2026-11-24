@@ -34,3 +34,20 @@
   </table>
   <?php endif; ?>
 </section>
+<div class="split">
+<section class="card">
+  <h2>Anfragen</h2>
+  <?php if (!$inquiries): ?><p class="muted small">Keine Anfragen verknüpft.</p><?php endif; ?>
+  <?php foreach ($inquiries as $q): ?>
+    <p class="small"><a href="<?= e(url('/anfragen/' . $q['id'])) ?>"><?= e($q['number']) ?></a> · <?= e(date_de($q['received_at'])) ?> · <?= e($q['subject']) ?> <span class="badge <?= e($q['status']) ?>"><?= e(Admincenter\Inquiries\InquiryService::STATUS[$q['status']] ?? $q['status']) ?></span></p>
+  <?php endforeach; ?>
+</section>
+<section class="card">
+  <h2>Termine</h2>
+  <?php if (!$appointments): ?><p class="muted small">Keine Termine.</p><?php endif; ?>
+  <?php foreach ($appointments as $a): ?>
+    <p class="small"><a href="<?= e(url('/kalender/' . $a['id'])) ?>"><?= e(date_de($a['starts_at'], !(int) $a['all_day'])) ?> · <?= e($a['title']) ?></a></p>
+  <?php endforeach; ?>
+  <?php if (Admincenter\Core\Auth::can('staff')): ?><a class="button" href="<?= e(url('/kalender/neu?kunde=' . $c['id'])) ?>">+ Termin anlegen</a><?php endif; ?>
+</section>
+</div>
