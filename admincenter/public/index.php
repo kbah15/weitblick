@@ -17,8 +17,17 @@ use Admincenter\Pages\Setup;
 $path = Http::path();
 $method = Http::method();
 
-// Lizenz-API für die Produkte: ohne Sitzung, nur JSON
+// Schnittstellen (Lizenz-API, Anfrage-Formular, Cronjob): ohne Sitzung
 if (str_starts_with($path, '/api/')) {
+    try {
+        if (Setup::configReady() && Migrator::pending() !== []) {
+            foreach (Migrator::migrate() as $name) {
+                Audit::log('migration', null, null, $name);
+            }
+        }
+    } catch (\Throwable $e) {
+        error_log((string) $e);
+    }
     Api::handle($method, $path);
     exit;
 }

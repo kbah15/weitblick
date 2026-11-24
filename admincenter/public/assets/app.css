@@ -113,3 +113,32 @@ code.key, pre.key { font-size: 1.05rem; font-weight: 600; letter-spacing: .05em;
 textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; font-weight: 400; }
 input[type=color] { height: 40px; padding: 2px; }
 .logo-preview { max-height: 56px; max-width: 240px; background: #fff; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+
+/* 1.2.0 Anfragen */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tabs a { padding: 6px 12px; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a.active { color: var(--text); border-bottom-color: var(--brand-2); font-weight: 600; }
+.tabs a span { display: inline-block; min-width: 1.4em; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--bg); font-size: .8rem; text-align: center; }
+tr.unread td { font-weight: 600; }
+.badge.new { background: #dcebfa; color: #0f4c75; }
+.badge.open { background: var(--warn-bg); color: var(--warn); }
+.badge.waiting { background: #ece6f7; color: #5b3d8f; }
+.badge.done { background: var(--ok-bg); color: var(--ok); }
+.badge.spam { background: var(--err-bg); color: var(--err); }
+@media (prefers-color-scheme: dark) {
+  .badge.new { background: #173048; color: #8ec7ef; }
+  .badge.waiting { background: #2c2440; color: #c9b5ef; }
+}
+.message { font-size: .95rem; }
+.event { border-top: 1px solid var(--line); padding: 10px 0; }
+.event.reply { border-left: 3px solid var(--brand-2); padding-left: 10px; }
+.event.mail_in { border-left: 3px solid var(--warn); padding-left: 10px; }
+.event.status .pre, .event.assign .pre { color: var(--muted); }
+.inline-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 4px; }
+.inline-row label { flex: 1; }
+.inline-row button { margin-bottom: 14px; }
+pre.snippet { font-size: .8rem; max-height: 320px; }
+.card.spaced { margin-top: 20px; }
+.tile.hot strong { color: var(--brand-2); }
+.card .head h2 { margin: 0; }
+.form input, .form select, .form textarea { font-weight: 400; }

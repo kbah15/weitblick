@@ -15,7 +15,7 @@ final class Mailer
     /** @var list<array{to: string, subject: string, body: string, html: ?string, headers: array<string, string>}> */
     public static array $sent = [];
 
-    public static function send(string $to, string $subject, string $text, ?string $html = null): bool
+    public static function send(string $to, string $subject, string $text, ?string $html = null, ?string $replyTo = null): bool
     {
         $to = trim($to);
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
@@ -24,11 +24,15 @@ final class Mailer
         $subject = trim(preg_replace('/[\r\n]+/', ' ', $subject) ?? '');
         $fromEmail = MailDesign::get('mail.from_email');
         $fromName = MailDesign::get('mail.from_name');
-        $replyTo = MailDesign::get('mail.reply_to') ?: $fromEmail;
+        if ($replyTo === null || !filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $replyTo = MailDesign::get('mail.reply_to') ?: $fromEmail;
+        }
         $headers = [
             'From' => sprintf('=?UTF-8?B?%s?= <%s>', base64_encode($fromName), $fromEmail),
             'Reply-To' => $replyTo,
             'MIME-Version' => '1.0',
+            // Kennzeichen, damit der Anfragen-Abruf eigene Mails nicht als neue Anfrage übernimmt
+            'X-Weitblick-Admincenter' => AC_VERSION,
         ];
 
         if ($html === null) {
@@ -62,9 +66,9 @@ final class Mailer
     }
 
     /** Vorlage rendern und senden. @param array<string, string> $vars */
-    public static function sendTemplate(string $to, string $templateKey, array $vars): bool
+    public static function sendTemplate(string $to, string $templateKey, array $vars, ?string $replyTo = null): bool
     {
         $mail = \Admincenter\Mail\MailTemplates::render($templateKey, $vars);
-        return self::send($to, $mail['subject'], $mail['text'], $mail['html']);
+        return self::send($to, $mail['subject'], $mail['text'], $mail['html'], $replyTo);
     }
 }

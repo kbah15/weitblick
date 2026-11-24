@@ -1,10 +1,29 @@
 <h1>Cockpit</h1>
+<?php use Admincenter\Inquiries\InquiryService; ?>
 <div class="tiles">
+  <a class="tile<?= $newInquiries ? ' hot' : '' ?>" href="<?= e(url('/anfragen?status=new')) ?>"><strong><?= e($newInquiries) ?></strong>neue Anfragen</a>
   <a class="tile" href="<?= e(url('/kunden')) ?>"><strong><?= e($counts['customers']) ?></strong>Kunden</a>
   <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['packages']) ?></strong>aktive Lizenzpakete</a>
   <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['licenses']) ?></strong>aktive Lizenzen</a>
   <div class="tile"><strong><?= e($counts['activations']) ?></strong>aktivierte Geräte</div>
 </div>
+
+<section class="card">
+  <div class="head"><h2>Anfragen</h2><a href="<?= e(url('/anfragen')) ?>">Alle Anfragen</a></div>
+  <?php if (!$inquiries): ?>
+    <p class="muted">Keine neuen oder offenen Anfragen.</p>
+  <?php else: ?>
+  <table>
+    <?php foreach ($inquiries as $q): ?>
+    <tr<?= $q['status'] === 'new' ? ' class="unread"' : '' ?>>
+      <td class="nowrap"><?= e(date_de($q['received_at'], true)) ?></td>
+      <td><a href="<?= e(url('/anfragen/' . $q['id'])) ?>"><?= e($q['subject']) ?></a><br><span class="muted small"><?= e($q['number']) ?> · <?= e($q['name'] ?: $q['email']) ?><?= $q['company'] ? ', ' . e($q['company']) : '' ?></span></td>
+      <td><span class="badge <?= e($q['status']) ?>"><?= e(InquiryService::STATUS[$q['status']] ?? $q['status']) ?></span></td>
+    </tr>
+    <?php endforeach; ?>
+  </table>
+  <?php endif; ?>
+</section>
 
 <section class="card">
   <h2>Jetzt erledigen</h2>
@@ -31,7 +50,7 @@
 
 <section class="card">
   <h2>Demnächst im Cockpit</h2>
-  <p class="muted">Anfragen (1.1.0), Kalender (1.2.0), Angebote &amp; Aufträge (1.3.0) und JARVIS (1.4.0) kommen als eigene Module dazu.</p>
+  <p class="muted">Kalender (1.3.0), Angebote &amp; Aufträge (1.4.0) und JARVIS (1.5.0) kommen als eigene Module dazu.</p>
 </section>
 
 <section class="card">
