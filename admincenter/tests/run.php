@@ -17,6 +17,9 @@ use Admincenter\Core\Db;
 use Admincenter\Core\Mailer;
 use Admincenter\Core\Migrator;
 use Admincenter\Core\Settings;
+use Admincenter\Calendar\CalendarException;
+use Admincenter\Calendar\CalendarService as Cal;
+use Admincenter\Calendar\IcsParser;
 use Admincenter\Core\Secret;
 use Admincenter\Core\Totp;
 use Admincenter\Inquiries\ImapClient;
@@ -113,7 +116,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -581,6 +584,153 @@ test('Postfach-Abruf über IMAP mit Zeitsperre', function () {
     ok(str_contains($r['error'], 'Anmeldung'), $r['error']);
     MailboxFetcher::$connector = null;
     Settings::set('inquiry.imap_enabled', '0');
+});
+
+echo "Kalender\n";
+
+function ics(string $events): string
+{
+    return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\n" . $events . "END:VCALENDAR\r\n";
+}
+function vie(string $s): DateTimeImmutable
+{
+    return new DateTimeImmutable($s, new DateTimeZone('Europe/Vienna'));
+}
+/** @param list<array<string, mixed>> $evs @return list<string> */
+function starts(array $evs): array
+{
+    return array_map(static fn ($e) => $e['start']->setTimezone(new DateTimeZone('Europe/Vienna'))->format('Y-m-d H:i'), $evs);
+}
+
+test('ICS aus Outlook: Windows-Zeitzone, Serie mit Ausnahme und verschobenem Termin, ganztägig, abgesagt', function () {
+    $ics = ics(
+        "BEGIN:VTIMEZONE\r\nTZID:W. Europe Standard Time\r\nBEGIN:STANDARD\r\nDTSTART:16010101T030000\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n"
+        . "BEGIN:VEVENT\r\nUID:serie-1\r\nSUMMARY:Jour fixe\\, Team\r\nLOCATION:Büro Attersee\r\nDESCRIPTION:Zeile 1\\nZeile 2\r\n"
+        . "DTSTART;TZID=W. Europe Standard Time:20261207T090000\r\nDTEND;TZID=W. Europe Standard Time:20261207T100000\r\n"
+        . "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5\r\nEXDATE;TZID=W. Europe Standard Time:20261209T090000\r\n"
+        . "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Erinnerung\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\n"
+        . "BEGIN:VEVENT\r\nUID:serie-1\r\nRECURRENCE-ID;TZID=W. Europe Standard Time:20261214T090000\r\nSUMMARY:Jour fixe (verschoben)\r\n"
+        . "DTSTART;TZID=W. Europe Standard Time:20261214T140000\r\nDTEND;TZID=W. Europe Standard Time:20261214T150000\r\nEND:VEVENT\r\n"
+        . "BEGIN:VEVENT\r\nUID:urlaub\r\nSUMMARY:Messe Wels\r\nDTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261212\r\nEND:VEVENT\r\n"
+        . "BEGIN:VEVENT\r\nUID:abgesagt\r\nSUMMARY:Fällt aus\r\nSTATUS:CANCELLED\r\nDTSTART:20261208T080000Z\r\nDTEND:20261208T090000Z\r\nEND:VEVENT\r\n"
+    );
+    $evs = (new IcsParser(new DateTimeZone('Europe/Vienna')))->events($ics, vie('2026-12-01'), vie('2027-01-01'));
+    eq(['2026-12-07 09:00', '2026-12-10 00:00', '2026-12-14 14:00', '2026-12-16 09:00', '2026-12-21 09:00'], starts($evs));
+    eq('Jour fixe, Team', $evs[0]['title']);
+    eq("Zeile 1\nZeile 2", $evs[0]['description'], 'Beschreibung nicht von VALARM überschrieben');
+    eq('Büro Attersee', $evs[0]['location']);
+    eq('2026-12-07 08:00:00', $evs[0]['start']->format('Y-m-d H:i:s'), 'UTC');
+    eq('Jour fixe (verschoben)', $evs[2]['title']);
+    ok($evs[1]['all_day']);
+    eq('2026-12-11 23:00', $evs[1]['end']->format('Y-m-d H:i'), 'Ende ganztägig exklusiv (12.12. 00:00 Wien)');
+});
+
+test('ICS aus Google: UTC, Sommerzeit, monatlich 2. Dienstag, letzter Freitag, täglich bis, gefaltete Zeile', function () {
+    $ics = ics(
+        "BEGIN:VEVENT\r\nUID:w\r\nSUMMARY:Wöchentlich 10 Uhr\r\nDTSTART;TZID=Europe/Vienna:20270315T100000\r\nDTEND;TZID=Europe/Vienna:20270315T103000\r\nRRULE:FREQ=WEEKLY;UNTIL=20270405T080000Z\r\nEND:VEVENT\r\n"
+        . "BEGIN:VEVENT\r\nUID:m\r\nSUMMARY:Monatsrunde mit einem sehr langen Titel, der über mehrere Zeilen gefa\r\n ltet wurde\r\nDTSTART:20270112T130000Z\r\nDTEND:20270112T140000Z\r\nRRULE:FREQ=MONTHLY;BYDAY=2TU;COUNT=3\r\nEND:VEVENT\r\n"
+        . "BEGIN:VEVENT\r\nUID:l\r\nSUMMARY:Abschluss\r\nDTSTART;TZID=Europe/Vienna:20270129T150000\r\nDURATION:PT2H\r\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=2\r\nEND:VEVENT\r\n"
+        . "BEGIN:VEVENT\r\nUID:d\r\nSUMMARY:Täglich\r\nDTSTART;TZID=Europe/Vienna:20270301T070000\r\nDTEND;TZID=Europe/Vienna:20270301T071500\r\nRRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20270305\r\nEND:VEVENT\r\n"
+    );
+    $evs = (new IcsParser(new DateTimeZone('Europe/Vienna')))->events($ics, vie('2027-01-01'), vie('2027-05-01'));
+    $by = [];
+    foreach ($evs as $e) {
+        $by[$e['uid']][] = $e;
+    }
+    eq(['2027-03-15 10:00', '2027-03-22 10:00', '2027-03-29 10:00', '2027-04-05 10:00'], starts($by['w']), 'Ortszeit bleibt über die Sommerzeit');
+    eq('09:00', $by['w'][0]['start']->format('H:i'));
+    eq('08:00', $by['w'][2]['start']->format('H:i'), 'UTC nach Umstellung');
+    eq(['2027-01-12 14:00', '2027-02-09 14:00', '2027-03-09 14:00'], starts($by['m']));
+    eq('Monatsrunde mit einem sehr langen Titel, der über mehrere Zeilen gefaltet wurde', $by['m'][0]['title']);
+    eq(['2027-01-29 15:00', '2027-02-26 15:00'], starts($by['l']), 'letzter Werktag im Monat');
+    eq('17:00', $by['l'][0]['end']->setTimezone(new DateTimeZone('Europe/Vienna'))->format('H:i'), 'DURATION');
+    eq(['2027-03-01 07:00', '2027-03-03 07:00', '2027-03-05 07:00'], starts($by['d']));
+});
+
+test('Lange Serie seit Jahren: Termine im Zeitraum werden trotzdem gefunden', function () {
+    $ics = ics("BEGIN:VEVENT\r\nUID:alt\r\nSUMMARY:Täglich seit 2012\r\nDTSTART:20120101T080000Z\r\nDTEND:20120101T081500Z\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\n");
+    $evs = (new IcsParser(new DateTimeZone('Europe/Vienna')))->events($ics, vie('2026-12-01'), vie('2026-12-04'));
+    eq(3, count($evs));
+});
+
+test('Eigener Termin: Prüfung, ganztägig mehrtägig, Ansicht nach Tagen', function () {
+    foreach ([[['date' => '2026-12-01'], 'Titel'], [['title' => 'x', 'date' => 'morgen'], 'Datum'], [['title' => 'x', 'date' => '2026-12-01', 'start' => '10:00', 'end' => '09:00'], 'nach dem Beginn'], [['title' => 'x', 'date' => '2026-12-01', 'start' => '25:00'], 'Uhrzeiten']] as [$in, $msg]) {
+        try {
+            Cal::save(null, $in, null);
+            ok(false, 'Fehler erwartet: ' . $msg);
+        } catch (CalendarException $e) {
+            ok(str_contains($e->getMessage(), $msg), $e->getMessage());
+        }
+    }
+    $inq = I::create(['name' => 'Termin Test', 'email' => 'termin@test.at', 'message' => 'Bitte um Termin'], 'manual');
+    $id = Cal::save(null, ['title' => 'Vorführung', 'date' => '2026-12-03', 'start' => '9:30', 'end' => '11:00', 'location' => 'Teams', 'inquiry_id' => $inq], null);
+    $e = Cal::find($id);
+    eq('2026-12-03 08:30:00', $e['starts_at']);
+    eq('2026-12-03 10:00:00', $e['ends_at']);
+    eq(1, count(Cal::forInquiry($inq)));
+    $multi = Cal::save(null, ['title' => 'Urlaub', 'date' => '2026-12-04', 'all_day' => 1, 'end_date' => '2026-12-06'], null);
+    eq('2026-12-03 23:00:00', Cal::find($multi)['starts_at']);
+    eq('2026-12-06 23:00:00', Cal::find($multi)['ends_at']);
+    $from = vie('2026-11-30');
+    $days = Admincenter\Modules\Calendar\CalendarModule::byDay(Cal::between($from, $from->modify('+7 days')), $from, $from->modify('+7 days'));
+    eq(['Vorführung'], array_column($days['2026-12-03'], 'title'));
+    eq('09:30', $days['2026-12-03'][0]['time']);
+    foreach (['2026-12-04', '2026-12-05', '2026-12-06'] as $d) {
+        eq(['Urlaub'], array_column($days[$d], 'title'), $d);
+    }
+    eq([], $days['2026-12-07'] ?? [], 'Ende exklusiv');
+});
+
+test('Outlook/Google-Abo: Abgleich ersetzt Termine, Fehler wird vermerkt, Adresse verschlüsselt', function () {
+    $d = (new DateTimeImmutable('+3 days', new DateTimeZone('Europe/Vienna')))->format('Ymd');
+    Cal::$fetcher = fn (string $url) => ics("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Outlook-Termin\r\nDTSTART;TZID=Europe/Vienna:{$d}T100000\r\nDTEND;TZID=Europe/Vienna:{$d}T110000\r\nEND:VEVENT\r\n");
+    $fid = Cal::addFeed('Andreas Outlook', 'webcal://outlook.office365.com/owa/calendar/abc/reachcalendar.ics', 'outlook', '#AA3300');
+    $f = Cal::feed($fid);
+    ok(!str_contains((string) $f['url_enc'], 'outlook.office365'), 'Adresse verschlüsselt');
+    eq('https://outlook.office365.com/owa/calendar/abc/reachcalendar.ics', Secret::decrypt((string) $f['url_enc']), 'webcal → https');
+    eq(1, Cal::sync($fid));
+    eq(1, Cal::sync($fid), 'erneuter Abgleich verdoppelt nicht');
+    eq(1, (int) Db::value('SELECT COUNT(*) FROM calendar_events WHERE feed_id = ?', [$fid]));
+    $ev = Db::one('SELECT * FROM calendar_events WHERE feed_id = ?', [$fid]);
+    try {
+        Cal::delete((int) $ev['id']);
+        ok(false);
+    } catch (CalendarException $e) {
+        ok(str_contains($e->getMessage(), 'Outlook oder Google'));
+    }
+    Cal::$fetcher = fn (string $url) => '<html>Anmeldung erforderlich</html>';
+    try {
+        Cal::sync($fid);
+        ok(false);
+    } catch (CalendarException $e) {
+        ok(str_contains($e->getMessage(), 'kein Kalender'));
+    }
+    ok(Cal::feed($fid)['last_error'] !== null);
+    eq(1, (int) Db::value('SELECT COUNT(*) FROM calendar_events WHERE feed_id = ?', [$fid]), 'alte Termine bleiben bei Fehler');
+    Cal::toggleFeed($fid);
+    $n = vie('today');
+    eq([], array_values(array_filter(Cal::between($n, $n->modify('+7 days')), fn ($e) => $e['feed_id'] !== null)), 'ausgeblendet');
+    Cal::deleteFeed($fid);
+    eq(0, (int) Db::value('SELECT COUNT(*) FROM calendar_events WHERE feed_id = ?', [$fid]));
+    try {
+        Cal::addFeed('x', 'file:///etc/passwd', 'ics', '#000000');
+        ok(false);
+    } catch (CalendarException) {
+    }
+    Cal::$fetcher = null;
+});
+
+test('Export als Kalender-Abo (ICS) für Outlook und Google', function () {
+    Cal::save(null, ['title' => 'Besprechung; Angebot, ELINA – sehr langer Titel damit die Zeile gefaltet werden muss ÄÖÜ', 'date' => date('Y-m-d', strtotime('+5 days')), 'start' => '14:00', 'end' => '15:00', 'description' => "Punkt 1\nPunkt 2"], null);
+    $ics = Cal::exportIcs();
+    ok(str_starts_with($ics, "BEGIN:VCALENDAR\r\n"));
+    foreach (explode("\r\n", $ics) as $line) {
+        ok(strlen($line) <= 76, 'Zeile zu lang: ' . $line);
+    }
+    ok(str_contains($ics, 'DESCRIPTION:Punkt 1\\nPunkt 2'));
+    $evs = (new IcsParser(new DateTimeZone('Europe/Vienna')))->events($ics, vie('today'), vie('today')->modify('+30 days'));
+    $titles = array_column($evs, 'title');
+    ok(in_array('Besprechung; Angebot, ELINA – sehr langer Titel damit die Zeile gefaltet werden muss ÄÖÜ', $titles, true), 'Rundreise');
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

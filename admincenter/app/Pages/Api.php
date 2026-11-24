@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Admincenter\Pages;
 
+use Admincenter\Calendar\CalendarService;
 use Admincenter\Core\Http;
 use Admincenter\Core\RateLimit;
 use Admincenter\Core\Settings;
@@ -18,7 +19,10 @@ use Admincenter\Licensing\Signer;
  *   GET  /api/v1/public-key         – öffentlicher Schlüssel zum Prüfen der Signatur
  * Anfragen (1.2.0):
  *   POST /api/v1/anfrage            – Website-Formular schickt eine Anfrage
- *   GET  /api/v1/cron/anfragen      – Postfach abrufen (für einen Cronjob, mit ?token=)
+ *   GET  /api/v1/cron               – Cronjob: Postfach abrufen und Kalender abgleichen (mit token=)
+ *   GET  /api/v1/cron/anfragen      – älterer Name, macht dasselbe
+ * Kalender (1.3.0):
+ *   GET  /api/v1/kalender.ics       – eigene Termine zum Abonnieren in Outlook/Google (mit token=)
  * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md
  */
 final class Api
@@ -36,8 +40,11 @@ final class Api
             if ($path === '/api/v1/anfrage') {
                 self::inquiry($method);
             }
-            if ($method === 'GET' && $path === '/api/v1/cron/anfragen') {
+            if ($method === 'GET' && ($path === '/api/v1/cron' || $path === '/api/v1/cron/anfragen')) {
                 self::cron();
+            }
+            if ($method === 'GET' && $path === '/api/v1/kalender.ics') {
+                self::calendarExport();
             }
             Http::json(['error' => 'not_found'], 404);
         } catch (\Throwable $e) {
@@ -149,13 +156,28 @@ final class Api
         return false;
     }
 
-    /** Cronjob: Postfach abrufen. Token steht unter Anfragen → Einstellungen. */
+    /** Cronjob: Postfach abrufen und Kalender abgleichen. Token steht unter Anfragen → Einstellungen. */
     private static function cron(): void
     {
         $token = Settings::get('inquiry.cron_token');
         if ($token === '' || !hash_equals($token, Http::query('token'))) {
             Http::json(['error' => 'forbidden'], 403);
         }
-        Http::json(MailboxFetcher::run());
+        $mail = MailboxFetcher::configured() ? MailboxFetcher::run() : ['skipped' => 'Postfach nicht eingerichtet'];
+        Http::json(['anfragen' => $mail, 'kalender' => CalendarService::syncDue()]);
+    }
+
+    /** Eigene Termine als Kalender-Abo. */
+    private static function calendarExport(): void
+    {
+        $token = Settings::get('calendar.export_token');
+        if ($token === '' || !hash_equals($token, Http::query('token'))) {
+            Http::json(['error' => 'forbidden'], 403);
+        }
+        header('Content-Type: text/calendar; charset=utf-8');
+        header('Content-Disposition: inline; filename="weitblick-admincenter.ics"');
+        header('Cache-Control: no-store');
+        echo CalendarService::exportIcs();
+        exit;
     }
 }

@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.2.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer** und **Anfragen**.
+Zentrale Steuerplattform von WEITBLICK. Version **1.3.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen** und **Kalender**.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -13,7 +13,8 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - Cockpit (ablaufende Pakete, unversendete Lizenzen, letzte Vorgänge), Kunden, Produkte, Protokoll, Benutzer mit Rollen, Zwei-Faktor-Anmeldung (TOTP), System & Update.
 - **E-Mail-Designer:** Logo, Farben, Absender und Fußzeile für alle Mails; Vorlagen je Anlass mit Platzhaltern, Vorschau und Testversand.
 - **Anfragen:** Eingang aus dem Website-Formular, aus einem E-Mail-Postfach (IMAP) und manuell erfasst. Benachrichtigung ans Team, Eingangsbestätigung, Status, Zuständigkeit, Notizen, Antwort direkt aus dem Admincenter, Kunde aus Anfrage anlegen → [docs/ANFRAGEN.md](docs/ANFRAGEN.md).
-- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Kalender (1.3.0), Angebote & Aufträge (1.4.0), JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
+- **Kalender:** eigene Termine (auch zu Anfragen und Kunden), Wochen- und Monatsansicht, Outlook/Microsoft 365 und Google Kalender per ICS-Abo eingebunden, Admincenter-Termine als Abo für Outlook, Google und Handy, Termine von heute und morgen im Cockpit → [docs/KALENDER.md](docs/KALENDER.md).
+- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Angebote & Aufträge (1.4.0), JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen
 
@@ -49,8 +50,9 @@ public/          Webroot: index.php (alle Seiten + API), assets/
 app/Core/        Datenbank, Anmeldung, Sitzung, CSRF, TOTP, Protokoll, Router, Modul-System
 app/Licensing/   Lizenzlogik: Schlüssel, Signatur, LicenseService
 app/Inquiries/   Anfragen: InquiryService, Postfach-Abruf (IMAP ohne PHP-Erweiterung), MIME-Leser
+app/Calendar/    Kalender: CalendarService, ICS-Leser mit Serienterminen
 app/Mail/        E-Mail-Designer: Gestaltung, Vorlagen, HTML-Mail
-app/Modules/     Cockpit, Anfragen, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
+app/Modules/     Cockpit, Anfragen, Kalender, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
 app/Views/       HTML-Vorlagen
 migrations/      SQL-Dateien, laufen der Reihe nach genau einmal
 clients/php/     Lizenz-Client zum Einbinden in PHP-Produkte

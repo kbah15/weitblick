@@ -121,6 +121,7 @@ final class InquiriesModule implements Module
                 'users' => Db::all('SELECT id, name FROM users WHERE active = 1 ORDER BY name'),
                 'customers' => Db::all('SELECT id, name FROM customers ORDER BY name'),
                 'emailMatch' => $inq['email'] ? Db::all('SELECT id, name FROM customers WHERE email = ? ORDER BY name', [$inq['email']]) : [],
+                'appointments' => \Admincenter\Calendar\CalendarService::forInquiry($id),
                 'earlier' => $inq['email'] ? Db::all('SELECT id, number, subject, received_at, status FROM inquiries WHERE email = ? AND id <> ? ORDER BY received_at DESC LIMIT 10', [$inq['email'], $id]) : [],
             ], (string) $inq['number']);
         });
@@ -168,7 +169,7 @@ final class InquiriesModule implements Module
                 's' => $s,
                 'notifyDefault' => S::notifyAddresses(),
                 'formUrl' => Http::absoluteUrl('/api/v1/anfrage'),
-                'cronUrl' => Http::absoluteUrl('/api/v1/cron/anfragen?token=' . $s['cron_token']),
+                'cronUrl' => Http::absoluteUrl('/api/v1/cron?token=' . $s['cron_token']),
                 'products' => $this->products(),
                 'lastFetch' => json_decode(Settings::get('inquiry.last_fetch_result', '{}'), true) ?: [],
             ], 'Anfragen · Einstellungen');

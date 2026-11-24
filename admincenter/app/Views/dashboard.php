@@ -9,6 +9,24 @@
 </div>
 
 <section class="card">
+  <div class="head"><h2>Termine heute und morgen</h2><a href="<?= e(url('/kalender')) ?>">Kalender</a></div>
+  <div class="agenda">
+  <?php $labels = ['Heute', 'Morgen']; $n = 0; foreach ($agenda as $date => $events): ?>
+    <div>
+      <h3><?= e($labels[$n++] ?? '') ?> · <?= e(date_de($date)) ?></h3>
+      <?php if (!$events): ?><p class="muted small">Keine Termine.</p><?php endif; ?>
+      <?php foreach ($events as $ev): ?>
+        <a class="ev <?= $ev['feed_id'] ? 'feed' : 'own' ?><?= (int) $ev['all_day'] ? ' allday' : '' ?>"<?= $ev['feed_color'] ? ' data-color="' . e($ev['feed_color']) . '"' : '' ?> href="<?= e(url('/kalender/' . $ev['id'])) ?>">
+          <?php if ($ev['time'] !== '' && !$ev['continued']): ?><span class="t"><?= e($ev['time']) ?>–<?= e($ev['time_end']) ?></span> <?php endif; ?><?= e($ev['title']) ?><?php if ($ev['location']): ?><span class="m"> · <?= e($ev['location']) ?></span><?php endif; ?>
+        </a>
+      <?php endforeach; ?>
+    </div>
+  <?php endforeach; ?>
+  </div>
+</section>
+<script src="<?= e(asset('/assets/calendar.js')) ?>?v=<?= e(AC_VERSION) ?>" defer></script>
+
+<section class="card">
   <div class="head"><h2>Anfragen</h2><a href="<?= e(url('/anfragen')) ?>">Alle Anfragen</a></div>
   <?php if (!$inquiries): ?>
     <p class="muted">Keine neuen oder offenen Anfragen.</p>
@@ -50,7 +68,7 @@
 
 <section class="card">
   <h2>Demnächst im Cockpit</h2>
-  <p class="muted">Kalender (1.3.0), Angebote &amp; Aufträge (1.4.0) und JARVIS (1.5.0) kommen als eigene Module dazu.</p>
+  <p class="muted">Angebote &amp; Aufträge (1.4.0) und JARVIS (1.5.0) kommen als eigene Module dazu.</p>
 </section>
 
 <section class="card">

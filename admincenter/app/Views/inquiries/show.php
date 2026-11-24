@@ -110,6 +110,15 @@ $staff = Auth::can('staff');
   </section>
   <?php endif; ?>
 
+  <section class="card">
+    <h2>Termine</h2>
+    <?php if (!$appointments): ?><p class="muted small">Noch kein Termin.</p><?php endif; ?>
+    <?php foreach ($appointments as $a): ?>
+      <p class="small"><a href="<?= e(url('/kalender/' . $a['id'])) ?>"><?= e(date_de($a['starts_at'], !(int) $a['all_day'])) ?> · <?= e($a['title']) ?></a></p>
+    <?php endforeach; ?>
+    <?php if ($staff): ?><a class="button" href="<?= e(url('/kalender/neu?anfrage=' . $i['id'])) ?>">+ Termin anlegen</a><?php endif; ?>
+  </section>
+
   <?php if ($earlier): ?>
   <section class="card">
     <h2>Frühere Anfragen</h2>

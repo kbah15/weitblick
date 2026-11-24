@@ -65,7 +65,12 @@ final class CustomersModule implements Module
                  WHERE p.customer_id = ? ORDER BY p.id DESC",
                 [$id]
             );
-            View::render('customers/show', ['c' => $c, 'packages' => $packages], (string) $c['name']);
+            View::render('customers/show', [
+                'c' => $c,
+                'packages' => $packages,
+                'inquiries' => Db::all('SELECT id, number, subject, status, received_at FROM inquiries WHERE customer_id = ? ORDER BY received_at DESC LIMIT 20', [$id]),
+                'appointments' => \Admincenter\Calendar\CalendarService::forCustomer($id),
+            ], (string) $c['name']);
         });
 
         $router->get('/kunden/{id}/bearbeiten', function (int $id): void {
