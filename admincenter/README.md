@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.0.0**: Kern, Kunden, Produkte und **Lizenzvergabe** für alle WEITBLICK-Software.
+Zentrale Steuerplattform von WEITBLICK. Version **1.0.1**: Kern, Kunden, Produkte und **Lizenzvergabe** für alle WEITBLICK-Software.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -19,12 +19,14 @@ PHP 8.1+ mit `pdo_mysql`, `sodium`, `mbstring`; MySQL 5.7+/MariaDB 10.3+; Apache
 
 ## Installation (World4You)
 
-1. Ordner `admincenter/` hochladen. Document Root der (Sub-)Domain auf `admincenter/public` setzen. Geht das nicht, sorgt die `.htaccess` im Ordner `admincenter/` für die Umleitung und sperrt `app/`, `config/`, `storage/`.
-2. Admincenter im Browser öffnen. Ohne `config/config.php` zeigt es frisch erzeugte Werte für `setup_token`, `key_pepper` und `signing_secret` an.
-3. `config/config.sample.php` nach `config/config.php` kopieren, Datenbank `5352684db33` mit Benutzer/Passwort eintragen und die Werte aus Schritt 2 übernehmen. **`key_pepper` und `signing_secret` nie mehr ändern und mit sichern** – sonst werden alle Schlüssel ungültig.
-4. Admincenter neu laden → Einrichtung: `setup_token` eingeben, ersten Administrator anlegen.
+1. Ordner `admincenter/` per FTP in den Webspace hochladen, z. B. nach `/admincenter`.
+2. `https://deine-domain.at/admincenter/` öffnen. Es leitet auf `…/admincenter/public/index.php` weiter. Ohne `config/config.php` zeigt es frisch erzeugte Werte für `setup_token`, `key_pepper` und `signing_secret` an.
+3. `config/config.sample.php` nach `config/config.php` kopieren, Datenbank `5352684db33` mit Benutzer/Passwort eintragen und die Werte aus Schritt 2 übernehmen. `base_path` leer lassen. **`key_pepper` und `signing_secret` nie mehr ändern und mit sichern** – sonst werden alle Schlüssel ungültig.
+4. Seite neu laden → Einrichtung: `setup_token` eingeben, ersten Administrator anlegen.
 5. Anmelden, unter „Mein Konto“ die Zwei-Faktor-Anmeldung einschalten.
 6. Unter „System & Update“ den öffentlichen Lizenz-Schlüssel kopieren – den brauchen die Produkte.
+
+Adressen sehen standardmäßig so aus: `…/public/index.php?r=/lizenzen`. Das läuft ohne mod_rewrite. Wer eine eigene Subdomain mit Document Root auf `public/` und funktionierendes mod_rewrite hat, kann `'pretty_urls' => true` setzen und bekommt `…/lizenzen`.
 
 ## Update
 

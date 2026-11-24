@@ -1,7 +1,8 @@
-# Alle Anfragen an index.php, außer vorhandene Dateien (CSS)
-RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ index.php [QSA,L]
+DirectoryIndex index.php
 
-# Authorization-Header für PHP-FPM durchreichen
-SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+# Nur für 'pretty_urls' => true nötig. Ohne mod_rewrite läuft alles über index.php?r=...
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

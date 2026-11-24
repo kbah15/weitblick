@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Eine Datei, keine Abhängigkeiten außer ext-sodium und ext-curl (beide bei World4You vorhanden).
  *
  *   $lic = new WeitblickLicense(
- *       'https://admin.weitblick.at',          // Adresse des Admincenters
+ *       'https://weitblick.at/admincenter/public/index.php?r=', // Adresse des Admincenters (mit pretty_urls: 'https://admin.weitblick.at')
  *       'SAFETYHUB',                            // Produktcode
  *       'x8/uydLTnGMP4T1nk…',                   // öffentlicher Schlüssel (System & Update)
  *       __DIR__ . '/storage/license.json'       // hier wird die Bescheinigung zwischengespeichert

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Konfiguration fehlt · WEITBLICK Admincenter</title>
-<link rel="stylesheet" href="<?= e(url('/assets/app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('/assets/app.css')) ?>">
 </head>
 <body class="center">
 <div class="card">

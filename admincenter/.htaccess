@@ -1,7 +1,3 @@
-# Falls der Hoster die Document Root nicht auf public/ setzen kann:
-# alles nach public/ umleiten, und app/, config/, storage/, migrations/ sperren.
-RewriteEngine On
-RewriteRule ^(app|config|storage|migrations|tests|docs)(/|$) - [F,L]
-RewriteRule ^(VERSION|CHANGELOG\.md|README\.md)$ - [F,L]
-RewriteCond %{REQUEST_URI} !/public/
-RewriteRule ^(.*)$ public/$1 [L]
+# Aufruf des Ordners leitet auf public/ weiter (siehe index.php).
+# app/, config/, storage/, migrations/, tests/ sind über eigene .htaccess gesperrt.
+DirectoryIndex index.php

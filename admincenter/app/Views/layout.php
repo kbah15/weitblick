@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · WEITBLICK Admincenter</title>
-<link rel="stylesheet" href="<?= e(url('/assets/app.css')) ?>?v=<?= e(AC_VERSION) ?>">
-<script src="<?= e(url('/assets/app.js')) ?>?v=<?= e(AC_VERSION) ?>" defer></script>
+<link rel="stylesheet" href="<?= e(asset('/assets/app.css')) ?>?v=<?= e(AC_VERSION) ?>">
+<script src="<?= e(asset('/assets/app.js')) ?>?v=<?= e(AC_VERSION) ?>" defer></script>
 </head>
 <body>
 <header class="top">

@@ -3,6 +3,7 @@
   <a class="button primary" href="<?= e(url('/kunden/neu')) ?>">+ Neuer Kunde</a>
 </div>
 <form class="filter" method="get" action="<?= e(url('/kunden')) ?>">
+  <?= route_field('/kunden') ?>
   <input name="q" value="<?= e($q) ?>" placeholder="Suche nach Name, E-Mail, Ansprechpartner">
   <button>Suchen</button>
 </form>

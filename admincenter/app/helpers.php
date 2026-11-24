@@ -41,3 +41,13 @@ function date_de(?string $value, bool $withTime = false): string
         return (string) $value;
     }
 }
+
+function asset(string $file): string
+{
+    return Http::asset($file);
+}
+
+function route_field(string $route): string
+{
+    return Http::routeField($route);
+}

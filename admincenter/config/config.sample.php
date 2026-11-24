@@ -2,8 +2,11 @@
 // WEITBLICK Admincenter – Konfiguration.
 // Nach config.php kopieren und ausfüllen. config.php gehört NICHT ins Repository und wird bei Updates nicht überschrieben.
 return [
-    // Unterverzeichnis, falls das Admincenter nicht direkt auf der Domain liegt, z. B. '/admincenter/public'
+    // Leer lassen: Pfad wird automatisch erkannt. Nur bei Problemen setzen, z. B. '/admincenter/public'
     'base_path' => '',
+    // false (Standard): Adressen wie index.php?r=/lizenzen – läuft auf jedem Webhosting.
+    // true: schöne Adressen wie /lizenzen – braucht funktionierendes mod_rewrite und Document Root auf public/.
+    'pretty_urls' => false,
     'timezone' => 'Europe/Vienna',
     'debug' => false,
 

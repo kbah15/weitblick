@@ -11,6 +11,13 @@ So prüfen WEITBLICK-Produkte (SafetyHub, ELINA, LOGIG-PRO, JARVIS, Ticketcenter
 - Ist das Admincenter nicht erreichbar, gilt die letzte Bescheinigung noch `grace_days` (Standard 7) weiter.
 - Je Lizenz dürfen höchstens `max_activations` Installationen/Geräte aktiv sein (im Paket einstellbar, Standard 3).
 
+## Adresse
+
+Standard (läuft auf jedem Webhosting): `https://<domain>/admincenter/public/index.php?r=/api/v1/license/validate`
+Mit `'pretty_urls' => true`: `https://<domain>/api/v1/license/validate`
+
+Im PHP-Client ist die Basisadresse daher z. B. `https://<domain>/admincenter/public/index.php?r=` – der Client hängt `/api/v1/...` an.
+
 ## `POST /api/v1/license/validate`
 
 Anfrage (JSON):

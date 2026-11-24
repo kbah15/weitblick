@@ -4,6 +4,7 @@
   <?php if (Auth::can('staff')): ?><a class="button primary" href="<?= e(url('/lizenzen/neu')) ?>">+ Neues Lizenzpaket</a><?php endif; ?>
 </div>
 <form class="filter" method="get" action="<?= e(url('/lizenzen')) ?>">
+  <?= route_field('/lizenzen') ?>
   <select name="produkt">
     <option value="">Alle Produkte</option>
     <?php foreach ($products as $p): ?>

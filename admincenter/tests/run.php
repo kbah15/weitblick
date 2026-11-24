@@ -112,6 +112,23 @@ test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'ARIS'") === 0, 'A.R.I.S. bleibt ausgenommen');
 });
 
+test('Adressen ohne mod_rewrite (index.php?r=) und mit schönen Adressen', function () {
+    $_SERVER['SCRIPT_NAME'] = '/admincenter/public/index.php';
+    eq('/admincenter/public', Admincenter\Core\Http::base());
+    eq('/admincenter/public/index.php', url('/'));
+    eq('/admincenter/public/index.php?r=/einrichtung', url('/einrichtung'));
+    eq('/admincenter/public/index.php?r=/lizenzen/neu&kunde=5', url('/lizenzen/neu?kunde=5'));
+    eq('/admincenter/public/assets/app.css', asset('/assets/app.css'));
+    $_GET['r'] = '/lizenzen/7';
+    eq('/lizenzen/7', Admincenter\Core\Http::path());
+    unset($_GET['r']);
+    $_SERVER['REQUEST_URI'] = '/admincenter/public/index.php?x=1';
+    eq('/', Admincenter\Core\Http::path());
+    $_SERVER['SCRIPT_NAME'] = '/index.php';
+    eq('', Admincenter\Core\Http::base());
+    eq('/index.php?r=/kunden', url('/kunden'));
+});
+
 echo "Schlüssel und Signatur\n";
 
 test('Schlüsselformat WB-XXXXX-XXXXX-XXXXX-XXXXX, eindeutig', function () {

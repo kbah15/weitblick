@@ -2,6 +2,15 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.0.1 – 24.11.2026 · Korrektur
+
+**Behoben**
+- Einrichtung und alle Seiten liefen auf Webhosting ohne funktionierendes mod_rewrite (z. B. World4You im Unterordner) in einen 404-Fehler. Das Admincenter nutzt jetzt standardmäßig Adressen wie `index.php?r=/einrichtung`, die überall funktionieren. Schöne Adressen bleiben mit `'pretty_urls' => true` möglich.
+- Der Pfad des Admincenters wird automatisch erkannt; `base_path` muss nicht mehr gesetzt werden.
+- `.htaccess` verursacht keinen Serverfehler mehr, wenn mod_rewrite fehlt. Aufruf des Ordners `admincenter/` leitet nach `public/` weiter.
+
+**Datenbank:** keine Änderung. **Tests:** 19 bestanden, zusätzlich auf Apache 2.4 im Unterordner mit und ohne mod_rewrite durchgeklickt.
+
 ## 1.0.0 – 24.11.2026 · Hauptversion (offizieller Start)
 
 **Neu**

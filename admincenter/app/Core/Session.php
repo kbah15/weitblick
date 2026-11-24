@@ -14,7 +14,7 @@ final class Session
         session_name('WBADMIN');
         session_set_cookie_params([
             'lifetime' => 0,
-            'path' => rtrim((string) Config::get('base_path', ''), '/') . '/',
+            'path' => Http::base() . '/',
             'secure' => $secure,
             'httponly' => true,
             'samesite' => 'Strict',
