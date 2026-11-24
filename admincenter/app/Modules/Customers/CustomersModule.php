@@ -70,6 +70,8 @@ final class CustomersModule implements Module
                 'packages' => $packages,
                 'inquiries' => Db::all('SELECT id, number, subject, status, received_at FROM inquiries WHERE customer_id = ? ORDER BY received_at DESC LIMIT 20', [$id]),
                 'appointments' => \Admincenter\Calendar\CalendarService::forCustomer($id),
+                'quotes' => Db::all('SELECT id, number, title, status, gross_total, quote_date FROM quotes WHERE customer_id = ? ORDER BY id DESC LIMIT 20', [$id]),
+                'orders' => Db::all('SELECT id, number, title, status, net_total FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 20', [$id]),
             ], (string) $c['name']);
         });
 

@@ -111,6 +111,15 @@ $staff = Auth::can('staff');
   <?php endif; ?>
 
   <section class="card">
+    <h2>Angebote</h2>
+    <?php if (!$quotes): ?><p class="muted small">Noch kein Angebot.</p><?php endif; ?>
+    <?php foreach ($quotes as $qq): ?>
+      <p class="small"><a href="<?= e(url('/angebote/' . $qq['id'])) ?>"><?= e($qq['number']) ?></a> · <?= e($qq['title']) ?> · <?= e(Admincenter\Sales\SalesService::money($qq['gross_total'])) ?> <span class="badge q-<?= e($qq['status']) ?>"><?= e(Admincenter\Sales\SalesService::QUOTE_STATUS[$qq['status']]) ?></span></p>
+    <?php endforeach; ?>
+    <?php if ($staff): ?><a class="button" href="<?= e(url('/angebote/neu?anfrage=' . $i['id'])) ?>">+ Angebot erstellen</a><?php endif; ?>
+  </section>
+
+  <section class="card">
     <h2>Termine</h2>
     <?php if (!$appointments): ?><p class="muted small">Noch kein Termin.</p><?php endif; ?>
     <?php foreach ($appointments as $a): ?>

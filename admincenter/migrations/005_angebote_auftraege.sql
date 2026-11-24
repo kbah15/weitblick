@@ -1,0 +1,71 @@
+-- 1.4.0 Angebote & Aufträge. Firmendaten (Adresse, UID, Bank, Steuersatz) stehen in `settings`.
+CREATE TABLE quotes (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    number VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    customer_id INT UNSIGNED NULL,
+    inquiry_id INT UNSIGNED NULL,
+    title VARCHAR(255) NOT NULL,
+    recipient TEXT NOT NULL,
+    email VARCHAR(190) NULL,
+    quote_date DATE NOT NULL,
+    valid_until DATE NULL,
+    intro TEXT NULL,
+    closing TEXT NULL,
+    net_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    tax_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    gross_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    small_business TINYINT(1) NOT NULL DEFAULT 0,
+    public_token VARCHAR(64) NOT NULL,
+    sent_at DATETIME NULL,
+    decided_at DATETIME NULL,
+    decided_note VARCHAR(255) NULL,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY uq_quotes_number (number),
+    UNIQUE KEY uq_quotes_token (public_token),
+    KEY idx_quotes_status (status),
+    KEY idx_quotes_customer (customer_id),
+    KEY idx_quotes_inquiry (inquiry_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE quote_items (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    quote_id INT UNSIGNED NOT NULL,
+    position SMALLINT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NULL,
+    description TEXT NOT NULL,
+    quantity DECIMAL(10,2) NOT NULL DEFAULT 1,
+    unit VARCHAR(20) NOT NULL DEFAULT 'Stk.',
+    unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+    discount_pct DECIMAL(5,2) NOT NULL DEFAULT 0,
+    tax_rate DECIMAL(5,2) NOT NULL DEFAULT 20,
+    line_net DECIMAL(12,2) NOT NULL DEFAULT 0,
+    KEY idx_items_quote (quote_id, position),
+    CONSTRAINT fk_items_quote FOREIGN KEY (quote_id) REFERENCES quotes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE orders (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    number VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'open',
+    quote_id INT UNSIGNED NULL,
+    customer_id INT UNSIGNED NULL,
+    inquiry_id INT UNSIGNED NULL,
+    title VARCHAR(255) NOT NULL,
+    net_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    gross_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    due_date DATE NULL,
+    assigned_to INT UNSIGNED NULL,
+    notes TEXT NULL,
+    done_at DATETIME NULL,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY uq_orders_number (number),
+    UNIQUE KEY uq_orders_quote (quote_id),
+    KEY idx_orders_status (status),
+    KEY idx_orders_customer (customer_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+;

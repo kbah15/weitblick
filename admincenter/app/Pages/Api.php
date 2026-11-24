@@ -10,6 +10,7 @@ use Admincenter\Core\Settings;
 use Admincenter\Inquiries\InquiryException;
 use Admincenter\Inquiries\InquiryService;
 use Admincenter\Inquiries\MailboxFetcher;
+use Admincenter\Sales\PublicQuote;
 use Admincenter\Licensing\LicenseService;
 use Admincenter\Licensing\Signer;
 
@@ -23,6 +24,9 @@ use Admincenter\Licensing\Signer;
  *   GET  /api/v1/cron/anfragen      – älterer Name, macht dasselbe
  * Kalender (1.3.0):
  *   GET  /api/v1/kalender.ics       – eigene Termine zum Abonnieren in Outlook/Google (mit token=)
+ * Angebote (1.4.0):
+ *   GET  /api/v1/angebot?t=…        – Online-Angebot für den Kunden (HTML), POST nimmt an oder lehnt ab
+ *   GET  /api/v1/angebot/pdf?t=…    – Angebot als PDF
  * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md
  */
 final class Api
@@ -42,6 +46,9 @@ final class Api
             }
             if ($method === 'GET' && ($path === '/api/v1/cron' || $path === '/api/v1/cron/anfragen')) {
                 self::cron();
+            }
+            if ($path === '/api/v1/angebot' || $path === '/api/v1/angebot/pdf') {
+                PublicQuote::handle($method, $path);
             }
             if ($method === 'GET' && $path === '/api/v1/kalender.ics') {
                 self::calendarExport();

@@ -11,6 +11,8 @@ use Admincenter\Core\Module;
 use Admincenter\Core\Router;
 use Admincenter\Core\Session;
 use Admincenter\Core\View;
+use Admincenter\Sales\PriceList;
+use Admincenter\Sales\SalesException;
 
 /** WEITBLICK-Produkte, für die Lizenzen vergeben werden. A.R.I.S. wird bewusst nicht angelegt. */
 final class ProductsModule implements Module
@@ -56,6 +58,27 @@ final class ProductsModule implements Module
             Http::redirect('/produkte');
         });
 
+        $router->get('/produkte/{id}/preise', function (int $id): void {
+            Auth::require('viewer');
+            $this->prices($this->product($id), PriceList::tiers($id), null, '');
+        });
+
+        $router->post('/produkte/{id}/preise', function (int $id): void {
+            Auth::require('admin');
+            $p = $this->product($id);
+            $rows = is_array($_POST['prices'] ?? null) ? array_values($_POST['prices']) : [];
+            $fee = Http::post('setup_fee');
+            try {
+                PriceList::save($id, $rows, $fee);
+            } catch (SalesException $e) {
+                $this->prices($p, $rows, $fee, $e->getMessage());
+                return;
+            }
+            Audit::log('preise_geaendert', 'product', $id, (string) $p['code']);
+            Session::flash('ok', 'Preisliste für ' . $p['name'] . ' gespeichert.');
+            Http::redirect('/produkte/' . $id . '/preise');
+        });
+
         $router->post('/produkte/{id}/aktiv', function (int $id): void {
             Auth::require('admin');
             $p = Db::one('SELECT * FROM products WHERE id = ?', [$id]);
@@ -66,5 +89,30 @@ final class ProductsModule implements Module
             }
             Http::redirect('/produkte');
         });
+    }
+
+    /** @return array<string, mixed> */
+    private function product(int $id): array
+    {
+        $p = Db::one('SELECT * FROM products WHERE id = ?', [$id]);
+        if ($p === null) {
+            http_response_code(404);
+            exit('Produkt nicht gefunden.');
+        }
+        return $p;
+    }
+
+    /**
+     * @param array<string, mixed> $p
+     * @param list<array<string, mixed>> $rows
+     */
+    private function prices(array $p, array $rows, ?string $fee, string $error): void
+    {
+        View::render('products/prices', [
+            'p' => $p,
+            'rows' => $rows,
+            'fee' => $fee ?? ($p['setup_fee'] !== null ? (string) $p['setup_fee'] : ''),
+            'error' => $error,
+        ], $p['name'] . ' · Preise');
     }
 }

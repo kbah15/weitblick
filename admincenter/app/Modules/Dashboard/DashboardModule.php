@@ -12,7 +12,7 @@ use Admincenter\Calendar\CalendarService;
 use Admincenter\Inquiries\MailboxFetcher;
 use Admincenter\Modules\Calendar\CalendarModule;
 
-/** Startseite: was heute ansteht. Spätere Module (Angebote, JARVIS) ergänzen hier ihre Kacheln. */
+/** Startseite: was heute ansteht. Spätere Module (JARVIS) ergänzen hier ihre Kacheln. */
 final class DashboardModule implements Module
 {
     public function menu(): array
@@ -50,6 +50,10 @@ final class DashboardModule implements Module
                     [$today, $in30]
                 ),
                 'agenda' => $agenda,
+                'quotesOpen' => Db::one("SELECT COUNT(*) AS n, COALESCE(SUM(net_total), 0) AS net FROM quotes WHERE status = 'sent'"),
+                'quotesExpiring' => Db::all("SELECT id, number, title, valid_until, gross_total FROM quotes WHERE status = 'sent' AND valid_until IS NOT NULL AND valid_until <= ? ORDER BY valid_until LIMIT 8", [date('Y-m-d', strtotime('+7 days'))]),
+                'ordersCount' => (int) Db::value("SELECT COUNT(*) FROM orders WHERE status IN ('open', 'in_progress')"),
+                'orders' => Db::all("SELECT o.id, o.number, o.title, o.status, o.due_date, c.name AS customer_name FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.status IN ('open', 'in_progress') ORDER BY o.due_date IS NULL, o.due_date, o.id LIMIT 8"),
                 'inquiries' => Db::all(
                     "SELECT id, number, name, email, company, subject, status, received_at FROM inquiries
                      WHERE status IN ('new', 'open') ORDER BY FIELD(status, 'new') DESC, received_at DESC LIMIT 8"

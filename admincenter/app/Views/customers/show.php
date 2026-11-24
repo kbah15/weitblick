@@ -51,3 +51,20 @@
   <?php if (Admincenter\Core\Auth::can('staff')): ?><a class="button" href="<?= e(url('/kalender/neu?kunde=' . $c['id'])) ?>">+ Termin anlegen</a><?php endif; ?>
 </section>
 </div>
+<div class="split">
+<section class="card">
+  <h2>Angebote</h2>
+  <?php if (!$quotes): ?><p class="muted small">Keine Angebote.</p><?php endif; ?>
+  <?php foreach ($quotes as $q): ?>
+    <p class="small"><a href="<?= e(url('/angebote/' . $q['id'])) ?>"><?= e($q['number']) ?></a> · <?= e(date_de($q['quote_date'])) ?> · <?= e($q['title']) ?> · <?= e(Admincenter\Sales\SalesService::money($q['gross_total'])) ?> <span class="badge q-<?= e($q['status']) ?>"><?= e(Admincenter\Sales\SalesService::QUOTE_STATUS[$q['status']]) ?></span></p>
+  <?php endforeach; ?>
+  <?php if (Admincenter\Core\Auth::can('staff')): ?><a class="button" href="<?= e(url('/angebote/neu?kunde=' . $c['id'])) ?>">+ Angebot erstellen</a><?php endif; ?>
+</section>
+<section class="card">
+  <h2>Aufträge</h2>
+  <?php if (!$orders): ?><p class="muted small">Keine Aufträge.</p><?php endif; ?>
+  <?php foreach ($orders as $o): ?>
+    <p class="small"><a href="<?= e(url('/auftraege/' . $o['id'])) ?>"><?= e($o['number']) ?></a> · <?= e($o['title']) ?> · <?= e(Admincenter\Sales\SalesService::money($o['net_total'])) ?> netto <span class="badge o-<?= e($o['status']) ?>"><?= e(Admincenter\Sales\SalesService::ORDER_STATUS[$o['status']]) ?></span></p>
+  <?php endforeach; ?>
+</section>
+</div>

@@ -1,10 +1,12 @@
 <h1>Cockpit</h1>
-<?php use Admincenter\Inquiries\InquiryService; ?>
+<?php use Admincenter\Inquiries\InquiryService; use Admincenter\Sales\SalesService; ?>
 <div class="tiles">
   <a class="tile<?= $newInquiries ? ' hot' : '' ?>" href="<?= e(url('/anfragen?status=new')) ?>"><strong><?= e($newInquiries) ?></strong>neue Anfragen</a>
   <a class="tile" href="<?= e(url('/kunden')) ?>"><strong><?= e($counts['customers']) ?></strong>Kunden</a>
   <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['packages']) ?></strong>aktive Lizenzpakete</a>
   <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['licenses']) ?></strong>aktive Lizenzen</a>
+  <a class="tile" href="<?= e(url('/angebote?status=sent')) ?>"><strong><?= e($quotesOpen['n'] ?? 0) ?></strong>offene Angebote · <?= e(SalesService::money($quotesOpen['net'] ?? 0)) ?></a>
+  <a class="tile" href="<?= e(url('/auftraege')) ?>"><strong><?= e($ordersCount) ?></strong>laufende Aufträge</a>
   <div class="tile"><strong><?= e($counts['activations']) ?></strong>aktivierte Geräte</div>
 </div>
 
@@ -43,6 +45,27 @@
   <?php endif; ?>
 </section>
 
+<?php if ($orders || $quotesExpiring): ?>
+<div class="split">
+<section class="card">
+  <div class="head"><h2>Laufende Aufträge</h2><a href="<?= e(url('/auftraege')) ?>">Alle Aufträge</a></div>
+  <?php if (!$orders): ?><p class="muted small">Keine.</p><?php endif; ?>
+  <?php foreach ($orders as $o): $late = $o['due_date'] && $o['due_date'] < date('Y-m-d'); ?>
+    <p class="small"><a href="<?= e(url('/auftraege/' . $o['id'])) ?>"><?= e($o['number']) ?></a> · <?= e($o['customer_name'] ?: $o['title']) ?>
+      <?php if ($o['due_date']): ?><span class="<?= $late ? 'warn' : 'muted' ?>"> · fällig <?= e(date_de($o['due_date'])) ?></span><?php endif; ?>
+      <span class="badge o-<?= e($o['status']) ?>"><?= e(SalesService::ORDER_STATUS[$o['status']]) ?></span></p>
+  <?php endforeach; ?>
+</section>
+<section class="card">
+  <div class="head"><h2>Angebote laufen ab</h2><a href="<?= e(url('/angebote')) ?>">Alle Angebote</a></div>
+  <?php if (!$quotesExpiring): ?><p class="muted small">In den nächsten 7 Tagen läuft kein Angebot ab.</p><?php endif; ?>
+  <?php foreach ($quotesExpiring as $q): ?>
+    <p class="small"><a href="<?= e(url('/angebote/' . $q['id'])) ?>"><?= e($q['number']) ?></a> · <?= e($q['title']) ?> · <?= e(SalesService::money($q['gross_total'])) ?><span class="<?= $q['valid_until'] < date('Y-m-d') ? 'warn' : 'muted' ?>"> · gültig bis <?= e(date_de($q['valid_until'])) ?></span></p>
+  <?php endforeach; ?>
+</section>
+</div>
+<?php endif; ?>
+
 <section class="card">
   <h2>Jetzt erledigen</h2>
   <?php if (!$expiring && !$unsent): ?>
@@ -68,7 +91,7 @@
 
 <section class="card">
   <h2>Demnächst im Cockpit</h2>
-  <p class="muted">Angebote &amp; Aufträge (1.4.0) und JARVIS (1.5.0) kommen als eigene Module dazu.</p>
+  <p class="muted">JARVIS (1.5.0) kommt als eigenes Modul dazu.</p>
 </section>
 
 <section class="card">
