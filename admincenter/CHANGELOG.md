@@ -2,6 +2,21 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.1.0 – 24.11.2026 · Neue Funktion: E-Mail-Designer
+
+**Neu**
+- Menüpunkt **E-Mail-Designer** (nur Administratoren): Firmenname, Absender, Antwortadresse, Logo-Upload, Haupt- und Hintergrundfarbe, Fußzeile.
+- Vorlagen je Anlass mit eigenem Betreff und Text, Platzhaltern (`{{produkt}}`, `{{lizenzschluessel}}` …) und einfacher Gestaltung: `**fett**`, Kasten `[[box]]`, Schaltfläche `[[button Text | Link]]`.
+- Vorschau mit Beispieldaten direkt neben dem Text, Testmail an die eigene Adresse, Zurücksetzen auf den Standardtext.
+- Alle Mails gehen jetzt als gestaltete HTML-Mail mit Textfassung raus (Outlook, Gmail, Handy).
+- Lizenzschlüssel-Mail nutzt die Vorlage „Lizenzschlüssel“.
+
+**Datenbank:** `002_email_designer.sql` (neue Tabelle `email_templates`), läuft beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Ordner `public/uploads/` muss beschreibbar sein (für das Logo). Absender aus `config.php` gilt weiter, bis er im Designer geändert wird.
+
+**Tests:** 23 bestanden.
+
 ## 1.0.1 – 24.11.2026 · Korrektur
 
 **Behoben**

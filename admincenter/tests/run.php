@@ -16,7 +16,9 @@ use Admincenter\Core\Config;
 use Admincenter\Core\Db;
 use Admincenter\Core\Mailer;
 use Admincenter\Core\Migrator;
+use Admincenter\Core\Settings;
 use Admincenter\Core\Totp;
+use Admincenter\Mail\MailTemplates;
 use Admincenter\Licensing\LicenseException;
 use Admincenter\Licensing\LicenseKey;
 use Admincenter\Licensing\LicenseService as L;
@@ -105,7 +107,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -315,6 +317,57 @@ test('Schlüssel per E-Mail senden', function () use ($cust, $safety) {
     ok(str_contains(Mailer::$sent[0]['body'], '31.12.2027'), 'Ablaufdatum im Text');
     ok(Db::value('SELECT sent_at FROM licenses WHERE id = ?', [$id]) !== null);
     throws(fn () => L::sendKey($id, LicenseKey::generate()), 'passt nicht');
+});
+
+
+echo "E-Mail-Designer\n";
+
+test('Lizenzmail als HTML mit Textfassung, Gestaltung aus dem Designer', function () use ($cust, $safety) {
+    Settings::set('mail.brand_name', 'WEITBLICK Test');
+    Settings::set('mail.color_primary', '#aa3300');
+    Settings::set('mail.footer', "WEITBLICK\nAttersee");
+    Settings::set('mail.from_email', 'lizenz@weitblick.test');
+    Mailer::$sent = [];
+    $res = L::createPackage($cust, $safety, 1, ['paula@icc.at']);
+    $id = (int) Db::value('SELECT id FROM licenses WHERE package_id = ?', [$res['package_id']]);
+    ok(L::sendKey($id, $res['keys']['paula@icc.at']));
+    $m = Mailer::$sent[0];
+    eq('Ihr Lizenzschlüssel für SafetyHub', $m['subject']);
+    ok(str_contains((string) $m['html'], '#aa3300'), 'Farbe im HTML');
+    ok(str_contains((string) $m['html'], $res['keys']['paula@icc.at']), 'Schlüssel im HTML');
+    ok(str_contains($m['body'], 'Attersee'), 'Fußzeile im Text');
+    ok(str_contains($m['headers']['From'], 'lizenz@weitblick.test'));
+    ok(str_contains($m['headers']['Content-Type'], 'multipart/alternative'));
+});
+
+test('Eigene Vorlage, Platzhalter, Zurücksetzen', function () {
+    MailTemplates::save('license_key', 'Lizenz {{produkt}} für {{kunde}}', "Hallo,\n\n[[button Jetzt aktivieren | https://weitblick.at/x]]\n\n{{unbekannt}}", null);
+    $m = MailTemplates::render('license_key', ['produkt' => 'ELINA', 'kunde' => 'Muster']);
+    eq('Lizenz ELINA für Muster', $m['subject']);
+    ok(str_contains($m['html'], 'href="https://weitblick.at/x"'), 'Schaltfläche');
+    ok(str_contains($m['text'], 'Jetzt aktivieren: https://weitblick.at/x'), 'Schaltfläche als Text');
+    ok(str_contains($m['text'], '{{unbekannt}}'), 'unbekannte Platzhalter bleiben stehen');
+    MailTemplates::reset('license_key');
+    eq(false, MailTemplates::get('license_key')['custom']);
+});
+
+test('Werte können kein HTML, keine Steuerzeichen und keinen zweiten Header einschleusen', function () {
+    $m = MailTemplates::render('license_key', [
+        'produkt' => "<script>x</script>\r\nBcc: boese@x.at",
+        'kunde' => '[[button Klick | javascript:alert(1)]]',
+        'email' => 'a@b.at', 'lizenzschluessel' => 'k', 'edition' => 'e', 'gueltig_bis' => 'g',
+    ]);
+    ok(!str_contains($m['html'], '<script>'), 'HTML maskiert');
+    ok(!str_contains($m['subject'], "\n") && !str_contains($m['subject'], "\r"), 'Betreff einzeilig');
+    ok(!str_contains($m['html'], 'href="javascript'), 'kein eingeschleuster Link');
+});
+
+test('Schaltflächen nur mit http(s)- oder mailto-Link', function () {
+    MailTemplates::save('license_key', 'x', "[[button A | javascript:alert(1)]]\n\n[[button B | mailto:a@b.at]]", null);
+    $m = MailTemplates::render('license_key', []);
+    ok(!str_contains($m['html'], 'javascript:'));
+    ok(str_contains($m['html'], 'mailto:a@b.at'));
+    MailTemplates::reset('license_key');
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

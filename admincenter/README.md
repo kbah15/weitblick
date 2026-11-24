@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.0.1**: Kern, Kunden, Produkte und **Lizenzvergabe** für alle WEITBLICK-Software.
+Zentrale Steuerplattform von WEITBLICK. Version **1.1.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software und **E-Mail-Designer**.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -11,7 +11,8 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - Lizenz sperren, entsperren, widerrufen, neu ausstellen, auf andere E-Mail übertragen, Paket aufstocken/verlängern, Geräte entfernen.
 - **Lizenz-API** für die Produkte mit Ed25519-signierter Bescheinigung und Kulanzfrist bei Offline-Betrieb → [docs/LIZENZ-API.md](docs/LIZENZ-API.md), fertiger PHP-Client in [clients/php](clients/php/WeitblickLicense.php).
 - Cockpit (ablaufende Pakete, unversendete Lizenzen, letzte Vorgänge), Kunden, Produkte, Protokoll, Benutzer mit Rollen, Zwei-Faktor-Anmeldung (TOTP), System & Update.
-- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Anfragen (1.1.0), Kalender (1.2.0), Angebote & Aufträge (1.3.0), JARVIS (1.4.0).
+- **E-Mail-Designer:** Logo, Farben, Absender und Fußzeile für alle Mails; Vorlagen je Anlass mit Platzhaltern, Vorschau und Testversand.
+- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: Anfragen (1.2.0), Kalender (1.3.0), Angebote & Aufträge (1.4.0), JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen
 
