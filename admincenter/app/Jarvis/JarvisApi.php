@@ -32,7 +32,7 @@ final class JarvisApi
             Http::json($ctx + ['ok' => true, 'service' => 'WEITBLICK Admincenter', 'version' => AC_VERSION]);
         }
         if ($method === 'GET' && $path === '/api/v1/jarvis/briefing') {
-            $b = Briefing::build();
+            $b = Briefing::build(null, true);
             foreach ($b['sections'] as &$s) {
                 foreach ($s['items'] as &$it) {
                     $it['url'] = Http::absoluteUrl($it['path']);
@@ -49,7 +49,7 @@ final class JarvisApi
                 $r['url'] = Http::absoluteUrl($r['path']);
                 unset($r['path']);
                 return $r;
-            }, JarvisService::search($q, 10));
+            }, JarvisService::search($q, 10, true));
             Http::json($ctx + ['query' => $q, 'results' => $rows]);
         }
         if ($method === 'POST' && $path === '/api/v1/jarvis/vorschlag') {

@@ -214,10 +214,10 @@ final class JarvisService
     // ---------------------------------------------------------------- Suche
 
     /**
-     * Suche über Kunden, Anfragen, Angebote, Aufträge und Lizenzen (Name, E-Mail, Nummer, Betreff, Titel).
+     * Suche über Kunden, Anfragen, Tickets, Angebote, Aufträge und Lizenzen (Name, E-Mail, Nummer, Betreff, Titel).
      * @return list<array{type: string, label: string, text: string, detail: string, path: string}>
      */
-    public static function search(string $q, int $limit = 10): array
+    public static function search(string $q, int $limit = 10, bool $forJarvis = false): array
     {
         $q = trim($q);
         if (mb_strlen($q) < 2) {
@@ -236,6 +236,8 @@ final class JarvisService
             static fn ($r) => [(string) $r['name'], trim(($r['contact_person'] ?? '') . ' ' . ($r['email'] ?? '')), '/kunden/' . $r['id']]);
         $add('anfrage', 'Anfrage', Db::all("SELECT id, number, subject, name, company, email, status FROM inquiries WHERE status <> 'spam' AND (number LIKE ? OR subject LIKE ? OR name LIKE ? OR company LIKE ? OR email LIKE ?) ORDER BY received_at DESC LIMIT $n", [$like, $like, $like, $like, $like]),
             static fn ($r) => [$r['number'] . ' · ' . $r['subject'], trim(($r['company'] ?: $r['name']) . ' · ' . (InquiryService::STATUS[$r['status']] ?? $r['status']), ' ·'), '/anfragen/' . $r['id']]);
+        $add('ticket', 'Ticket', Db::all("SELECT t.id, t.number, t.title, t.status, t.priority, s.name AS system_name FROM tickets t LEFT JOIN ticket_systems s ON s.id = t.system_id WHERE (t.number LIKE ? OR t.title LIKE ? OR t.reporter_name LIKE ? OR t.reporter_email LIKE ? OR t.external_ref LIKE ?)" . ($forJarvis ? ' AND (t.system_id IS NULL OR s.jarvis_visible = 1)' : '') . " ORDER BY t.id DESC LIMIT $n", [$like, $like, $like, $like, $like]),
+            static fn ($r) => [$r['number'] . ' · ' . $r['title'], trim(($r['system_name'] ?: 'manuell') . ' · ' . (\Admincenter\Tickets\TicketService::STATUS[$r['status']] ?? $r['status']) . ' · ' . (\Admincenter\Tickets\TicketService::PRIORITY[$r['priority']] ?? $r['priority'])), '/tickets/' . $r['id']]);
         $add('angebot', 'Angebot', Db::all("SELECT id, number, title, status, gross_total FROM quotes WHERE number LIKE ? OR title LIKE ? OR recipient LIKE ? OR email LIKE ? ORDER BY id DESC LIMIT $n", [$like, $like, $like, $like]),
             static fn ($r) => [$r['number'] . ' · ' . $r['title'], (\Admincenter\Sales\SalesService::QUOTE_STATUS[$r['status']] ?? $r['status']) . ' · ' . \Admincenter\Sales\SalesService::money($r['gross_total']), '/angebote/' . $r['id']]);
         $add('auftrag', 'Auftrag', Db::all("SELECT id, number, title, status FROM orders WHERE number LIKE ? OR title LIKE ? ORDER BY id DESC LIMIT $n", [$like, $like]),

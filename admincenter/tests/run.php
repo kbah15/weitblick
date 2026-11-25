@@ -42,6 +42,8 @@ use Admincenter\Licensing\LicenseKey;
 use Admincenter\Licensing\LicenseService as L;
 use Admincenter\Licensing\ProductModules;
 use Admincenter\Licensing\Signer;
+use Admincenter\Tickets\TicketException;
+use Admincenter\Tickets\TicketService as TK;
 
 $kp = Signer::generateKeypair();
 Config::set([
@@ -126,7 +128,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql', '008_module.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql', '008_module.sql', '009_tickets.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -1122,6 +1124,214 @@ test('Firmenlizenz: Module und Benutzerzahl stehen in der signierten Bescheinigu
     $e = L::createPackage($c, product('ELINA'), 1, ['elina@modul.at']);
     $pe = Signer::verify(L::validate('ELINA', 'elina@modul.at', $e['keys']['elina@modul.at'], 'inst-e')['token'], $kp['public']);
     ok(!array_key_exists('modules', $pe) && $pe['v'] === 1, 'ELINA unverändert');
+});
+
+echo "\nTickets (1.7.0)\n";
+
+function tthrows(callable $fn, string $contains): void
+{
+    try {
+        $fn();
+    } catch (TicketException $e) {
+        if (!str_contains($e->getMessage(), $contains)) {
+            throw new RuntimeException("Falsche Meldung: {$e->getMessage()}");
+        }
+        return;
+    }
+    throw new RuntimeException('TicketException erwartet');
+}
+function sys(string $code): array
+{
+    return Db::one('SELECT * FROM ticket_systems WHERE code = ?', [$code]);
+}
+
+test('Systeme: ELINA, JARVIS, SafetyHub, Website vorhanden; Schlüssel nur als Hash, prüfen, widerrufen, deaktivieren', function () {
+    eq(['ELINA', 'JARVIS', 'SAFETYHUB', 'WEBSITE'], array_column(Db::all('SELECT code FROM ticket_systems ORDER BY code'), 'code'));
+    $elina = sys('ELINA');
+    eq(null, TK::systemByKey('tk_' . str_repeat('0', 48)), 'ohne Schlüssel kein Zugriff');
+    $k = TK::newKey((int) $elina['id']);
+    ok((bool) preg_match('/^tk_[0-9a-f]{48}$/', $k), $k);
+    $row = sys('ELINA');
+    ok($row['key_hash'] === hash('sha256', $k) && !str_contains(json_encode($row), $k), 'nur Hash gespeichert');
+    ok(str_starts_with((string) $row['key_hint'], 'tk_') && str_contains((string) $row['key_hint'], '…'));
+    eq((int) $elina['id'], (int) TK::systemByKey($k)['id']);
+    ok(sys('ELINA')['last_used_at'] !== null, 'letzter Zugriff gemerkt');
+    eq(null, TK::systemByKey($k . '0'));
+    eq(null, TK::systemByKey(strtoupper($k)));
+    $k2 = TK::newKey((int) $elina['id']);
+    eq(null, TK::systemByKey($k), 'alter Schlüssel ungültig');
+    $js = TK::newKey((int) sys('JARVIS')['id']);
+    eq('JARVIS', TK::systemByKey($js)['code'], 'jedes System eigener Schlüssel');
+    Db::run("UPDATE ticket_systems SET active = 0 WHERE code = 'ELINA'");
+    eq(null, TK::systemByKey($k2), 'deaktiviert');
+    Db::run("UPDATE ticket_systems SET active = 1 WHERE code = 'ELINA'");
+    TK::revokeKey((int) $elina['id']);
+    eq(null, TK::systemByKey($k2), 'widerrufen');
+});
+
+test('System anlegen und ändern: Kürzel, doppelt, Adressen, Benutzer', function () {
+    tthrows(fn () => TK::saveSystem(null, ['code' => 'x', 'name' => 'X']), 'Kürzel');
+    tthrows(fn () => TK::saveSystem(null, ['code' => 'elina', 'name' => 'Nochmal']), 'gibt es schon');
+    tthrows(fn () => TK::saveSystem(null, ['code' => 'ARIS2', 'name' => '']), 'Namen');
+    tthrows(fn () => TK::saveSystem(null, ['code' => 'NEU', 'name' => 'Neu', 'notify_email' => 'a@b.at, kaputt']), 'kaputt');
+    tthrows(fn () => TK::saveSystem(null, ['code' => 'NEU', 'name' => 'Neu', 'default_assignee' => '999999']), 'Benutzer');
+    $id = TK::saveSystem(null, ['code' => 'mail-bot', 'name' => 'Mail Bot', 'color' => 'rot', 'notify_email' => 'A@B.at; c@d.at', 'active' => '1']);
+    $s = TK::system($id);
+    eq('MAIL-BOT', $s['code']);
+    eq('#0f6cbd', $s['color'], 'ungültige Farbe → Standard');
+    eq('a@b.at, c@d.at', $s['notify_email']);
+    TK::saveSystem($id, ['code' => 'MAIL-BOT', 'name' => 'Mail-Bot', 'color' => '#AABBCC', 'active' => '0']);
+    $s = TK::system($id);
+    eq(['Mail-Bot', '#aabbcc', 0, null], [$s['name'], $s['color'], (int) $s['active'], $s['notify_email']]);
+});
+
+test('Ticket melden: Nummer, Aliase, Pflichtfelder, kein Duplikat bei gleicher Referenz', function () {
+    Mailer::$sent = [];
+    $safety = sys('SAFETYHUB');
+    tthrows(fn () => TK::create(['description' => 'x'], $safety), 'Titel');
+    tthrows(fn () => TK::create(['title' => 'x', 'description' => '  '], $safety), 'Beschreibung');
+    tthrows(fn () => TK::create(['title' => 'x', 'description' => 'y', 'priority' => 'sofort'], $safety), 'Priorität');
+    tthrows(fn () => TK::create(['title' => 'x', 'description' => 'y', 'type' => 'beschwerde'], $safety), 'Art');
+    tthrows(fn () => TK::create(['title' => 'x', 'description' => 'y', 'reporter_email' => 'kein-mail'], $safety), 'E-Mail');
+
+    $r = TK::create(['title' => "Login\tgeht   nicht", 'description' => "Seit dem Update\r\nkein Login.", 'priority' => 'Kritisch', 'type' => 'Störung', 'external_ref' => 'SH-4711',
+        'reporter' => ['name' => 'Max Bauer', 'email' => 'MAX@bauhof.test'], 'context' => ['version' => '3.2.0', 'debug' => true, 'nested' => ['a' => 1], 'böse<script>' => 'x', 'leer' => null]], $safety);
+    ok($r['created']);
+    eq(sprintf('T-%s-%04d', date('Y'), $r['id']), $r['number']);
+    $t = TK::find($r['id']);
+    eq(['Login geht nicht', "Seit dem Update\nkein Login.", 'urgent', 'incident', 'new', 'max@bauhof.test', 'Max Bauer', 'SafetyHub'],
+        [$t['title'], $t['description'], $t['priority'], $t['type'], $t['status'], $t['reporter_email'], $t['reporter_name'], $t['system_name']]);
+    eq(['version' => '3.2.0', 'debug' => 'ja', 'nested' => '{"a":1}', 'bösescript' => 'x'], TK::context($t));
+
+    $again = TK::create(['title' => 'anders', 'description' => 'anders', 'external_ref' => 'SH-4711'], $safety);
+    eq(['id' => $r['id'], 'number' => $r['number'], 'created' => false], $again, 'gleiche Referenz → selbes Ticket');
+    $other = TK::create(['title' => 'Fremd', 'description' => 'gleiche Referenz, anderes System', 'external_ref' => 'SH-4711'], sys('ELINA'));
+    ok($other['created'] && $other['id'] !== $r['id'], 'Referenz gilt je System');
+    $plain = TK::create(['title' => 'Frage', 'description' => 'Wie geht X?'], null);
+    $p = TK::find($plain['id']);
+    eq(['normal', 'other', null], [$p['priority'], $p['type'], $p['system_id']]);
+});
+
+test('Kunde über E-Mail oder Lizenz erkannt, Produkt und Zuständiger vom System, Team bekommt Mail', function () {
+    Mailer::$sent = [];
+    $cid = customer('Bauhof Ticketdorf');
+    Db::run('UPDATE customers SET email = ? WHERE id = ?', ['chef@ticketdorf.test', $cid]);
+    $uid = Db::insert('users', ['email' => 'tina@weitblick.test', 'name' => 'Tina', 'password_hash' => 'x', 'role' => 'staff', 'created_at' => Db::now()]);
+    $sid = TK::saveSystem((int) sys('ELINA')['id'], ['code' => 'ELINA', 'name' => 'ELINA', 'color' => '#7a4fb5', 'product_id' => (string) product('ELINA'), 'default_assignee' => (string) $uid, 'notify_email' => 'support@weitblick.test', 'active' => '1', 'jarvis_visible' => '0']);
+    $r = TK::create(['title' => 'Export bricht ab', 'description' => 'Zeitüberschreitung', 'reporter_email' => 'chef@ticketdorf.test', 'priority' => 'high', 'context' => ['seite' => '/export']], TK::system($sid));
+    $t = TK::find($r['id']);
+    eq([$cid, product('ELINA'), $uid], [(int) $t['customer_id'], (int) $t['product_id'], (int) $t['assigned_to']]);
+    eq(['support@weitblick.test', 'tina@weitblick.test'], array_column(Mailer::$sent, 'to'), 'Adresse beim System + Standard-Zuständige');
+    $m = Mailer::$sent[0];
+    ok(str_contains($m['subject'], $r['number']) && str_contains($m['subject'], 'Hoch') && str_contains($m['subject'], 'ELINA'), $m['subject']);
+    ok(str_contains($m['body'], 'Zeitüberschreitung') && str_contains($m['body'], 'seite: /export') && str_contains($m['body'], 'Bauhof Ticketdorf'), 'Inhalt');
+    ok(str_contains((string) $m['html'], '/tickets/' . $r['id']), 'Link');
+
+    // Lizenznehmer ohne eigenen Kundendatensatz → Kunde des Lizenzpakets
+    L::createPackage($cid, product('ELINA'), 1, ['mitarbeiter@ticketdorf.test']);
+    $r2 = TK::create(['title' => 'Frage', 'description' => 'x', 'reporter_email' => 'mitarbeiter@ticketdorf.test'], null);
+    eq($cid, (int) TK::find($r2['id'])['customer_id'], 'über Lizenz-E-Mail');
+
+    // ohne Adresse beim System: allgemeine Einstellung
+    Mailer::$sent = [];
+    Settings::set('ticket.notify_email', 'zentrale@weitblick.test');
+    TK::create(['title' => 'Web', 'description' => 'x'], sys('WEBSITE'));
+    eq(['zentrale@weitblick.test'], array_column(Mailer::$sent, 'to'));
+    Settings::set('ticket.notify_email', '');
+});
+
+test('Bearbeiten: Status, Priorität, Zuweisung mit Mail, interne Notiz, Antwort, Nachtrag öffnet wieder', function () {
+    $safety = sys('SAFETYHUB');
+    $andreas = Db::insert('users', ['email' => 'andreas@ticket.test', 'name' => 'Andreas', 'password_hash' => 'x', 'role' => 'admin', 'created_at' => Db::now()]);
+    $kollege = Db::insert('users', ['email' => 'kollege@ticket.test', 'name' => 'Kollege', 'password_hash' => 'x', 'role' => 'staff', 'created_at' => Db::now()]);
+    $r = TK::create(['title' => 'Druck geht nicht', 'description' => 'PDF leer', 'reporter_email' => 'user@kunde.test', 'reporter_name' => 'Uschi', 'external_ref' => 'SH-1'], $safety);
+    $id = $r['id'];
+
+    tthrows(fn () => TK::setStatus($id, 'weg', $andreas), 'Status');
+    tthrows(fn () => TK::setPriority($id, 'egal', $andreas), 'Priorität');
+    tthrows(fn () => TK::assign($id, 999999, $andreas), 'Benutzer');
+
+    TK::assign($id, $andreas, $andreas);
+    eq('open', TK::find($id)['status'], 'selbst übernommen → in Bearbeitung');
+    Mailer::$sent = [];
+    TK::assign($id, $kollege, $andreas);
+    eq(1, count(Mailer::$sent));
+    eq('kollege@ticket.test', Mailer::$sent[0]['to']);
+    ok(str_contains(Mailer::$sent[0]['body'], 'Andreas hat dir das Ticket'), Mailer::$sent[0]['body']);
+    TK::setPriority($id, 'high', $andreas);
+    TK::note($id, 'Intern: liegt am Drucker-Treiber', $andreas);
+    tthrows(fn () => TK::note($id, ' ', $andreas), 'leer');
+
+    Mailer::$sent = [];
+    ok(TK::reply($id, 'Bitte Version 3.2.1 installieren.', $andreas));
+    $t = TK::find($id);
+    eq('waiting', $t['status']);
+    ok($t['first_response_at'] !== null);
+    eq('user@kunde.test', Mailer::$sent[0]['to']);
+    ok(str_contains(Mailer::$sent[0]['subject'], '[' . $r['number'] . ']'), Mailer::$sent[0]['subject']);
+    ok(str_contains(Mailer::$sent[0]['body'], 'Bitte Version 3.2.1 installieren.'));
+
+    // Was das System über die Schnittstelle sieht: keine internen Notizen, keine Zuständigen
+    $api = TK::forApi(TK::findForSystem((int) $safety['id'], 'SH-1'));
+    eq($r['number'], $api['number']);
+    eq('waiting', $api['status']);
+    $types = array_column($api['events'], 'type');
+    ok(!in_array('note', $types, true) && !in_array('assign', $types, true) && !in_array('priority', $types, true), implode(',', $types));
+    ok(in_array('reply', $types, true));
+    ok(!str_contains(json_encode($api), 'Drucker-Treiber') && !str_contains(json_encode($api), 'Kollege'), 'nichts Internes');
+    eq('Andreas', array_values(array_filter($api['events'], static fn ($e) => $e['type'] === 'reply'))[0]['author']);
+    eq(null, TK::findForSystem((int) sys('ELINA')['id'], 'SH-1'), 'andere Systeme sehen das Ticket nicht');
+    eq(null, TK::findForSystem((int) sys('ELINA')['id'], $r['number']));
+
+    // Nachtrag vom System holt das Ticket zurück
+    TK::comment($id, 'Hat nicht geholfen.', (int) $safety['id'], 'Uschi');
+    eq('open', TK::find($id)['status']);
+    tthrows(fn () => TK::comment($id, "\x00 ", (int) $safety['id']), 'leer');
+
+    // Antwort ohne E-Mail und gleich gelöst
+    Mailer::$sent = [];
+    ok(!TK::reply($id, 'Treiber getauscht, erledigt.', $andreas, false, 'resolved'));
+    eq([], Mailer::$sent);
+    $t = TK::find($id);
+    eq('resolved', $t['status']);
+    ok($t['resolved_at'] !== null);
+    TK::setStatus($id, 'open', $andreas);
+    eq(null, TK::find($id)['resolved_at'], 'wieder offen → nicht mehr gelöst');
+    TK::setStatus($id, 'closed', $andreas);
+    ok(TK::find($id)['resolved_at'] !== null);
+
+    // Ohne E-Mail des Melders: Antwort nur für das System
+    $r2 = TK::create(['title' => 'Ohne Mail', 'description' => 'x'], $safety);
+    Mailer::$sent = [];
+    ok(!TK::reply($r2['id'], 'Antwort nur über die Schnittstelle', $andreas));
+    eq([], Mailer::$sent);
+});
+
+test('Tickets im Briefing von JARVIS und in der Suche', function () {
+    $r = TK::create(['title' => 'Server down', 'description' => 'ELINA nicht erreichbar', 'priority' => 'urgent', 'reporter_email' => 'ops@ticket.test'], sys('ELINA'));
+    $b = Briefing::build();
+    $items = [];
+    foreach ($b['sections'] as $s) {
+        if ($s['key'] === 'tickets') {
+            $items = $s['items'];
+        }
+    }
+    $hit = array_values(array_filter($items, static fn ($i) => str_contains($i['text'], 'Server down')));
+    eq(1, count($hit));
+    eq(['/tickets/' . $r['id'], 'warn'], [$hit[0]['path'], $hit[0]['level']]);
+    ok(str_contains($hit[0]['text'], '(ELINA)'), $hit[0]['text']);
+    ok(str_contains($b['summary'], 'dringend'), $b['summary']);
+    $found = array_values(array_filter(Jarvis::search($r['number']), static fn ($x) => $x['type'] === 'ticket'));
+    eq('/tickets/' . $r['id'], $found[0]['path']);
+    ok(str_contains($found[0]['detail'], 'Dringend'), $found[0]['detail']);
+
+    // Über die JARVIS-Schnittstelle nur Systeme mit „Für JARVIS sichtbar“ (ELINA ist ein eigener Kontext, vorerst aus)
+    $jarvisText = json_encode(Briefing::build(null, true), JSON_UNESCAPED_UNICODE);
+    ok(!str_contains($jarvisText, 'Server down'), 'ELINA-Ticket nicht an JARVIS');
+    eq([], array_values(array_filter(Jarvis::search($r['number'], 10, true), static fn ($x) => $x['type'] === 'ticket')));
+    $w = TK::create(['title' => 'Webformular kaputt', 'description' => 'x', 'priority' => 'urgent'], sys('WEBSITE'));
+    ok(str_contains(json_encode(Briefing::build(null, true), JSON_UNESCAPED_UNICODE), 'Webformular kaputt'), 'Website-Ticket geht an JARVIS');
+    eq('/tickets/' . $w['id'], Jarvis::search('Webformular kaputt', 10, true)[0]['path']);
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

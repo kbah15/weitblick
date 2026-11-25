@@ -1,7 +1,8 @@
 <h1>Cockpit</h1>
-<?php use Admincenter\Inquiries\InquiryService; use Admincenter\Sales\SalesService; ?>
+<?php use Admincenter\Inquiries\InquiryService; use Admincenter\Sales\SalesService; use Admincenter\Tickets\TicketService; ?>
 <div class="tiles">
   <a class="tile<?= $newInquiries ? ' hot' : '' ?>" href="<?= e(url('/anfragen?status=new')) ?>"><strong><?= e($newInquiries) ?></strong>neue Anfragen</a>
+  <a class="tile<?= $ticketsUrgent ? ' hot' : '' ?>" href="<?= e(url('/tickets')) ?>"><strong><?= e($ticketsOpen) ?></strong>offene Tickets<?= $ticketsUrgent ? ' · ' . e($ticketsUrgent) . ' dringend' : '' ?></a>
   <a class="tile" href="<?= e(url('/kunden')) ?>"><strong><?= e($counts['customers']) ?></strong>Kunden</a>
   <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['packages']) ?></strong>aktive Lizenzpakete</a>
   <a class="tile" href="<?= e(url('/lizenzen')) ?>"><strong><?= e($counts['licenses']) ?></strong>aktive Lizenzen</a>
@@ -33,6 +34,24 @@
   </div>
 </section>
 <script src="<?= e(asset('/assets/calendar.js')) ?>?v=<?= e(AC_VERSION) ?>" defer></script>
+
+<section class="card">
+  <div class="head"><h2>Tickets</h2><a href="<?= e(url('/tickets')) ?>">Alle Tickets</a></div>
+  <?php if (!$tickets): ?>
+    <p class="muted">Keine neuen oder offenen Tickets.</p>
+  <?php else: ?>
+  <table>
+    <?php foreach ($tickets as $tk): ?>
+    <tr<?= $tk['status'] === 'new' ? ' class="unread"' : '' ?>>
+      <td class="nowrap"><?= e(date_de($tk['created_at'], true)) ?></td>
+      <td><a href="<?= e(url('/tickets/' . $tk['id'])) ?>"><?= e($tk['title']) ?></a><br><span class="muted small"><?= e($tk['number']) ?> · <?php if ($tk['system_name']): ?><span class="dot" data-dot="<?= e($tk['system_color']) ?>"></span><?= e($tk['system_name']) ?><?php else: ?>manuell<?php endif; ?></span></td>
+      <td><span class="badge p-<?= e($tk['priority']) ?>"><?= e(TicketService::PRIORITY[$tk['priority']] ?? $tk['priority']) ?></span></td>
+    </tr>
+    <?php endforeach; ?>
+  </table>
+  <?php endif; ?>
+</section>
+<script src="<?= e(asset('/assets/tickets.js')) ?>?v=<?= e(AC_VERSION) ?>" defer></script>
 
 <section class="card">
   <div class="head"><h2>Anfragen</h2><a href="<?= e(url('/anfragen')) ?>">Alle Anfragen</a></div>

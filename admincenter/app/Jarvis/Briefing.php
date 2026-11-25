@@ -6,6 +6,7 @@ namespace Admincenter\Jarvis;
 use Admincenter\Calendar\CalendarService;
 use Admincenter\Core\Db;
 use Admincenter\Modules\Calendar\CalendarModule;
+use Admincenter\Tickets\TicketService;
 use DateTimeImmutable;
 
 /**
@@ -17,7 +18,7 @@ final class Briefing
     /**
      * @return array{date: string, summary: string, count: int, sections: list<array{key: string, title: string, items: list<array{text: string, detail: string, path: string, level: string}>}>}
      */
-    public static function build(?DateTimeImmutable $now = null): array
+    public static function build(?DateTimeImmutable $now = null, bool $forJarvis = false): array
     {
         $tz = CalendarService::tz();
         $now = ($now ?? new DateTimeImmutable('now', $tz))->setTimezone($tz);
@@ -66,6 +67,30 @@ final class Briefing
             $summary[] = self::n(count($items) - $new, 'Anfrage wartet', 'Anfragen warten') . ' auf Antwort';
         }
         $sections[] = ['key' => 'anfragen', 'title' => 'Anfragen', 'items' => $items];
+
+        // Tickets aus allen Systemen: dringend/hoch offen, neu, oder seit mehr als 2 Tagen ohne Bewegung
+        $items = [];
+        $urgent = 0;
+        $rows = Db::all(
+            "SELECT t.id, t.number, t.title, t.status, t.priority, t.created_at, t.updated_at, s.name AS system_name
+             FROM tickets t LEFT JOIN ticket_systems s ON s.id = t.system_id
+             WHERE t.status IN ('new', 'open') AND (t.priority IN ('urgent', 'high') OR t.status = 'new' OR t.updated_at < ?)"
+            . ($forJarvis ? ' AND (t.system_id IS NULL OR s.jarvis_visible = 1)' : '') . "
+             ORDER BY FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), t.created_at LIMIT 20",
+            [gmdate('Y-m-d H:i:s', $now->getTimestamp() - 2 * 86400)]
+        );
+        foreach ($rows as $r) {
+            $days = max(0, (int) floor(($now->getTimestamp() - strtotime($r['created_at'] . ' UTC')) / 86400));
+            $hot = in_array($r['priority'], ['urgent', 'high'], true);
+            $urgent += $r['priority'] === 'urgent' ? 1 : 0;
+            $detail = (TicketService::PRIORITY[$r['priority']] ?? $r['priority']) . ' · ' . ($r['status'] === 'new' ? 'neu' : 'in Bearbeitung')
+                . ($days > 0 ? ', seit ' . self::n($days, 'Tag', 'Tagen') : '');
+            $items[] = ['text' => $r['number'] . ' · ' . $r['title'] . ' (' . ($r['system_name'] ?: 'manuell') . ')', 'detail' => $detail, 'path' => '/tickets/' . $r['id'], 'level' => $hot || $days >= 3 ? 'warn' : 'info'];
+        }
+        if ($items) {
+            $summary[] = self::n(count($items), 'Ticket', 'Tickets') . ' offen' . ($urgent ? ' (' . $urgent . ' dringend)' : '');
+        }
+        $sections[] = ['key' => 'tickets', 'title' => 'Tickets', 'items' => $items];
 
         // Angebote: laufen in 7 Tagen ab oder sind abgelaufen; Entwürfe älter als 2 Tage
         $items = [];

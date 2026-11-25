@@ -238,3 +238,28 @@ ul.brief li.warn-item { border-left-color: var(--warn); }
 fieldset.modules { margin: 8px 0 12px; }
 fieldset.modules legend { font-weight: 600; margin-bottom: 4px; }
 fieldset.modules code { color: var(--muted); font-size: .8rem; }
+
+/* 1.7.0 Tickets */
+.dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--muted); margin-right: .4em; vertical-align: baseline; }
+.systems-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.systems-bar .sys { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: inherit; font-size: .9rem; }
+.systems-bar .sys.active { border-color: currentColor; font-weight: 600; }
+.systems-bar .sys b { margin-left: .4em; font-size: .8rem; }
+.badge.p-urgent { background: var(--err-bg); color: var(--err); }
+.badge.p-high { background: var(--warn-bg); color: var(--warn); }
+.badge.p-normal { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.badge.p-low { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
+.badge.t-new { background: #dcebfa; color: #0f4c75; }
+.badge.t-open { background: var(--warn-bg); color: var(--warn); }
+.badge.t-waiting { background: #ece6f7; color: #5b3d8f; }
+.badge.t-resolved { background: var(--ok-bg); color: var(--ok); }
+.badge.t-closed { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+@media (prefers-color-scheme: dark) {
+  .badge.t-new { background: #173048; color: #8ec7ef; }
+  .badge.t-waiting { background: #2c2440; color: #c9b5ef; }
+}
+.tk-events .event.comment { border-left: 3px solid #0f6cbd; padding-left: 10px; }
+.tk-events .event.note { border-left: 3px solid var(--warn); padding-left: 10px; }
+.tk-events .event.priority .pre { color: var(--muted); }
+.system-card .head { align-items: center; }
+.system-card summary { cursor: pointer; font-weight: 600; margin-top: 8px; }

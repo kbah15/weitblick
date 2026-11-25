@@ -8,6 +8,7 @@ declare(strict_types=1);
 return [
     Admincenter\Modules\Dashboard\DashboardModule::class,
     Admincenter\Modules\Jarvis\JarvisModule::class,
+    Admincenter\Modules\Tickets\TicketsModule::class,
     Admincenter\Modules\Inquiries\InquiriesModule::class,
     Admincenter\Modules\Calendar\CalendarModule::class,
     Admincenter\Modules\Sales\SalesModule::class,

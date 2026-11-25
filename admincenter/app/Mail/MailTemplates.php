@@ -35,6 +35,36 @@ final class MailTemplates
         'quelle' => 'Website, E-Mail oder Manuell',
     ];
 
+    private const TICKET_PLACEHOLDERS = [
+        'nummer' => 'Ticketnummer, z. B. T-2026-0001',
+        'titel' => 'Titel des Tickets',
+        'beschreibung' => 'Beschreibung des Tickets',
+        'system' => 'meldendes System, z. B. ELINA',
+        'prioritaet' => 'Dringend, Hoch, Normal oder Niedrig',
+        'art' => 'Störung, Fehler, Frage, Wunsch oder Sonstiges',
+        'status' => 'aktueller Status',
+        'melder' => 'Name oder E-Mail des Melders',
+        'email' => 'E-Mail des Melders',
+        'kunde' => 'verknüpfter Kunde',
+        'kontext' => 'Zusatzangaben des Systems (Version, Seite …)',
+        'link' => 'Link zum Ticket im Admincenter',
+    ];
+
+    private const TICKET_SAMPLE = [
+        'nummer' => 'T-2026-0001',
+        'titel' => 'Export nach Excel bricht ab',
+        'beschreibung' => "Beim Export der Monatsliste kommt die Meldung „Zeitüberschreitung“.",
+        'system' => 'ELINA',
+        'prioritaet' => 'Hoch',
+        'art' => 'Fehler',
+        'status' => 'In Bearbeitung',
+        'melder' => 'Martin Gruber',
+        'email' => 'martin.gruber@beispiel.at',
+        'kunde' => 'Bauhof Testdorf',
+        'kontext' => "version: 2.4.1\nseite: /export",
+        'link' => 'https://weitblick.at/admincenter/',
+    ];
+
     private const QUOTE_PLACEHOLDERS = [
         'nummer' => 'Angebotsnummer, z. B. AN-2026-0001',
         'titel' => 'Titel des Angebots',
@@ -170,6 +200,38 @@ Anna Muster",
                 'body' => "Guten Morgen,\n\n{{zusammenfassung}}\n\n{{briefing}}\n\n[[button Im Admincenter öffnen | {{link}}]]",
                 'placeholders' => ['zusammenfassung' => 'ein Satz, was heute ansteht', 'briefing' => 'die Punkte nach Bereichen', 'anzahl' => 'Anzahl der Punkte', 'link' => 'Link zur JARVIS-Seite im Admincenter'],
                 'sample' => ['zusammenfassung' => 'Heute: 2 Termine, 1 neue Anfrage, 1 Angebot läuft ab.', 'briefing' => "**Termine heute**\n• 10:00–11:00 Vorführung SafetyHub – Teams\n• 14:00–15:00 Bauhof Testdorf\n\n**Anfragen**\n• A-2026-0012 · ELINA testen (Herr Gruber) – neu\n\n**Angebote**\n• AN-2026-0004 · SafetyHub für Bauhof – gültig bis 28.11. – nachfassen", 'anzahl' => '4', 'link' => 'https://weitblick.at/admincenter/'],
+            ],
+            'ticket_notify' => [
+                'name' => 'Ticket: Benachrichtigung ans Team',
+                'description' => 'Geht an WEITBLICK, sobald ein System (ELINA, JARVIS, SafetyHub, Website …) ein Ticket meldet oder jemand eines erfasst. Empfänger stehen unter Tickets → Systeme.',
+                'subject' => '[{{prioritaet}}] Ticket {{nummer}} von {{system}}: {{titel}}',
+                'body' => "Es ist ein neues Ticket eingegangen.\n\n"
+                    . "[[box]]\nNummer: {{nummer}}\nSystem: {{system}}\nPriorität: {{prioritaet}}\nArt: {{art}}\nGemeldet von: {{melder}}\nE-Mail: {{email}}\nKunde: {{kunde}}\n[[/box]]\n\n"
+                    . "**{{titel}}**\n\n{{beschreibung}}\n\n{{kontext}}\n\n"
+                    . "[[button Ticket öffnen | {{link}}]]",
+                'placeholders' => self::TICKET_PLACEHOLDERS,
+                'sample' => self::TICKET_SAMPLE,
+            ],
+            'ticket_assigned' => [
+                'name' => 'Ticket: Zugewiesen',
+                'description' => 'Geht an die Person, der jemand anderer ein Ticket zuweist.',
+                'subject' => 'Ticket {{nummer}} ist dir zugewiesen: {{titel}}',
+                'body' => "{{zugewiesen_von}} hat dir das Ticket **{{nummer}}** zugewiesen.\n\n"
+                    . "[[box]]\nSystem: {{system}}\nPriorität: {{prioritaet}}\nStatus: {{status}}\nGemeldet von: {{melder}}\n[[/box]]\n\n"
+                    . "**{{titel}}**\n\n{{beschreibung}}\n\n"
+                    . "[[button Ticket öffnen | {{link}}]]",
+                'placeholders' => self::TICKET_PLACEHOLDERS + ['zugewiesen_von' => 'wer das Ticket zugewiesen hat'],
+                'sample' => self::TICKET_SAMPLE + ['zugewiesen_von' => 'Andreas Huber'],
+            ],
+            'ticket_reply' => [
+                'name' => 'Ticket: Antwort',
+                'description' => 'Rahmen für Antworten auf ein Ticket an den Melder. {{antwort}} ist der geschriebene Text. Das meldende System sieht die Antwort zusätzlich über die Schnittstelle.',
+                'subject' => 'Re: {{titel}} [{{nummer}}]',
+                'body' => "{{antwort}}\n\n"
+                    . "Freundliche Grüße\n{{firma}}\n\n"
+                    . "Ticket {{nummer}} · Status: {{status}}",
+                'placeholders' => self::TICKET_PLACEHOLDERS + ['antwort' => 'Ihr Antworttext aus dem Admincenter'],
+                'sample' => self::TICKET_SAMPLE + ['antwort' => "Guten Tag Herr Gruber,\n\nder Fehler ist behoben. Bitte ELINA einmal neu starten, dann klappt der Export wieder."],
             ],
         ];
     }
