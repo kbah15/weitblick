@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.7.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender**, **Angebote & Aufträge**, **JARVIS** und **Tickets**.
+Zentrale Steuerplattform von WEITBLICK. Version **1.8.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender**, **Angebote & Aufträge**, **JARVIS**, **Tickets** und **Updates** für alle installierten Produkte.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -18,6 +18,7 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - **Angebote & Aufträge:** Angebot aus Anfrage oder für einen Kunden mit Positionen, Mengen, Rabatt und Umsatzsteuer (auch Kleinunternehmer), PDF mit Logo und Firmendaten, Versand per E-Mail mit PDF und Link, Online-Annahme durch den Kunden, daraus automatisch ein Auftrag mit Status und Fälligkeit. Rechnungen bleiben im bestehenden Programm → [docs/ANGEBOTE.md](docs/ANGEBOTE.md).
 - **JARVIS:** Tagesbriefing aus den echten Daten (im Cockpit, auf der JARVIS-Seite und jeden Morgen per E-Mail), Suche über Kunden, Anfragen, Angebote, Aufträge und Lizenzen, Schnittstelle für den eigenen JARVIS-Dienst: er liest das Briefing und legt Antwortentwürfe und Notizen als Vorschläge ab, die erst nach Freigabe übernommen werden → [docs/JARVIS.md](docs/JARVIS.md).
 - **Tickets:** zentrale Anlaufstelle für Tickets aus allen Systemen (ELINA, JARVIS, SafetyHub, Website …). Jedes System meldet über die Schnittstelle mit eigenem Schlüssel; Liste mit Filter nach System und Priorität, Zuweisung, Status, interne Notizen, Antworten (für das System sichtbar und per E-Mail), im Cockpit und im JARVIS-Briefing → [docs/TICKETS.md](docs/TICKETS.md), PHP-Client in [clients/php](clients/php/WeitblickTickets.php).
+- **Updates:** neue Versionen der Produkte hochladen, bei allen Installationen ankündigen (im Produkt und per E-Mail), freigeben – sofort, zu einem Zeitpunkt oder schrittweise in Prozent – und sehen, welche Installation auf welcher Version läuft. Signierte Pakete, Sicherung und automatische Rücknahme bei Fehlern → [docs/UPDATES.md](docs/UPDATES.md), PHP-Client in [clients/php](clients/php/WeitblickUpdate.php).
 - **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen

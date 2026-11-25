@@ -263,3 +263,20 @@ fieldset.modules code { color: var(--muted); font-size: .8rem; }
 .tk-events .event.priority .pre { color: var(--muted); }
 .system-card .head { align-items: center; }
 .system-card summary { cursor: pointer; font-weight: 600; margin-top: 8px; }
+
+/* Updates (1.8.0) */
+.badge.rel-draft { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.badge.rel-announced { background: #dcebfa; color: #0f4c75; }
+.badge.rel-released, .badge.inst-installed { background: var(--ok-bg); color: var(--ok); }
+.badge.rel-withdrawn, .badge.inst-failed, .badge.pr-sicherheit { background: var(--err-bg); color: var(--err); }
+.badge.pr-wichtig, .badge.inst-downloaded { background: var(--warn-bg); color: var(--warn); }
+.badge.inst-notified { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+@media (prefers-color-scheme: dark) { .badge.rel-announced { background: #173048; color: #8ec7ef; } }
+.ver-current { font-weight: 700; color: var(--ok); }
+.err { color: var(--err); }
+.actions.wrap { flex-wrap: wrap; }
+.steps { margin: 0 0 16px; padding-left: 20px; }
+.steps li { margin-bottom: 4px; }
+.notes { white-space: normal; line-height: 1.5; }
+label.check { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 24px; }
+label.check .hint { flex-basis: 100%; }

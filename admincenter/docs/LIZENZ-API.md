@@ -39,6 +39,7 @@ Anfrage (JSON):
 | `license_key` | ja | Schlüssel; Groß-/Kleinschreibung, Leerzeichen und Bindestriche egal |
 | `installation_id` | ja | stabile ID der Installation (max. 100 Zeichen) |
 | `label` | nein | Anzeigename der Installation im Admincenter |
+| `version` | nein | installierte Version (ab 1.8.0), z. B. `1.3.0` – erscheint unter Updates |
 
 Antwort **200** bei gültiger Lizenz:
 
@@ -91,6 +92,8 @@ Das Produkt prüft mit dem **öffentlichen Schlüssel** (Admincenter → System 
 1. Signatur gültig?
 2. `product` = eigener Produktcode, `installation_id` = eigene ID?
 3. `exp` in der Zukunft? Sonst neu online prüfen; bei Nichterreichbarkeit bis `exp + grace_days` weiterlaufen.
+
+Updates an Installationen ausliefern: siehe [UPDATES.md](UPDATES.md).
 
 Fertiger Client für PHP: [`clients/php/WeitblickLicense.php`](../clients/php/WeitblickLicense.php).
 

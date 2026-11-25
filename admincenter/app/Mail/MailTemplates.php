@@ -233,6 +233,37 @@ Anna Muster",
                 'placeholders' => self::TICKET_PLACEHOLDERS + ['antwort' => 'Ihr Antworttext aus dem Admincenter'],
                 'sample' => self::TICKET_SAMPLE + ['antwort' => "Guten Tag Herr Gruber,\n\nder Fehler ist behoben. Bitte ELINA einmal neu starten, dann klappt der Export wieder."],
             ],
+            'update_announce' => [
+                'name' => 'Update: Ankündigung an Lizenznehmer',
+                'description' => 'Geht unter Updates → Version → „Ankündigung per E-Mail senden“ an alle aktiven Lizenznehmer des Produkts.',
+                'subject' => 'Update {{produkt}} {{version}}: {{titel}}',
+                'body' => "Guten Tag,\n\n"
+                    . "für **{{produkt}}** gibt es eine neue Version.\n\n"
+                    . "[[box]]\nVersion: {{version}}\nArt: {{art}}\nDringlichkeit: {{dringlichkeit}}\nVerfügbar: {{verfuegbar}}\n[[/box]]\n\n"
+                    . "**Was ist neu?**\n\n{{aenderungen}}\n\n"
+                    . "Das Update wird Ihnen direkt in {{produkt}} angezeigt und kann dort mit einem Klick installiert werden. Ihre Daten und Einstellungen bleiben erhalten.\n\n"
+                    . "Freundliche Grüße\n{{firma}}",
+                'placeholders' => [
+                    'produkt' => 'Produktname, z. B. SafetyHub',
+                    'version' => 'neue Version, z. B. 1.4.0',
+                    'titel' => 'Titel des Updates',
+                    'aenderungen' => 'Text „Was ist neu?“ aus dem Update',
+                    'verfuegbar' => '„ab sofort“, „ab 01.12.2026, 18:00 Uhr“ oder „in Kürze“',
+                    'art' => 'Korrektur, Neue Funktion oder Hauptversion',
+                    'dringlichkeit' => 'Normal, Wichtig oder Sicherheitsupdate',
+                    'kunde' => 'Kundenname',
+                ],
+                'sample' => [
+                    'produkt' => 'SafetyHub',
+                    'version' => '1.4.0',
+                    'titel' => 'Neue Funktion: Unterweisungen per QR-Code',
+                    'aenderungen' => "• Unterweisungen können per QR-Code bestätigt werden\n• Schnellere Suche in Arbeitsmitteln\n• Kleinere Korrekturen",
+                    'verfuegbar' => 'ab 01.12.2026, 18:00 Uhr',
+                    'art' => 'Neue Funktion',
+                    'dringlichkeit' => 'Normal',
+                    'kunde' => 'Musterfirma GmbH',
+                ],
+            ],
         ];
     }
 

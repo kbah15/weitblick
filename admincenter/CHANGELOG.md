@@ -2,6 +2,23 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.8.0 – 25.11.2026 · Neue Funktion: Updates an alle Installationen
+
+**Neu**
+- Menüpunkt **Updates**: neue Versionen der Produkte hochladen (oder per FTP in den Eingang legen), mit Titel, „Was ist neu?“, Art und Dringlichkeit.
+- **Ankündigen → Freigeben → Zurückziehen.** Jede installierte Version fragt regelmäßig nach, zeigt die Ankündigung („Update 1.4.0 kommt am …“) und bekommt nach der Freigabe das Update angeboten. Mit „Verfügbar ab“ wird zu einem festen Zeitpunkt von selbst freigegeben.
+- **Ausspielen an alle oder schrittweise:** Verteilung in Prozent, Mindestversion (ältere Installationen gehen über einen Zwischenschritt), Testversionen `-test.N` nur an Pakete mit Edition TEST/INTERN, „automatisch installieren erlaubt“.
+- **Ankündigung per E-Mail** an alle aktiven Lizenznehmer des Produkts. Neue Vorlage „Update: Ankündigung an Lizenznehmer“ im E-Mail-Designer.
+- **Überblick:** je Produkt, wie viele Installationen auf welcher Version laufen; je Update jede Installation mit Kunde, Version und Stand (Angeboten, Heruntergeladen, Installiert, Fehlgeschlagen mit Meldung).
+- **Schnittstelle** `/api/v1/updates/{check,download,report}`, angemeldet mit der Lizenzbescheinigung. Jedes Update hat ein signiertes Manifest (SHA-256), die Dateien liegen nicht öffentlich. Gesperrte Lizenzen und entfernte Geräte bekommen nichts. Die Lizenzprüfung nimmt zusätzlich `version` an.
+- Fertiger PHP-Client `clients/php/WeitblickUpdate.php`: prüft Signatur und Prüfsumme, sichert jede ersetzte Datei, lässt `config/` und `storage/` in Ruhe, stellt bei Fehlern den alten Stand wieder her und meldet das Ergebnis. Beschreibung in `docs/UPDATES.md`.
+
+**Datenbank:** `010_updates.sql` (neue Tabellen `releases`, `release_installs`, Spalten `activations.version` und `version_seen_at`), läuft beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Den Ordner `storage/releases/` (mit `.htaccess` und `eingang/`) mit hochladen. Damit die Produkte Updates anzeigen, müssen sie den Update-Client einbauen (SafetyHub, ELINA …).
+
+**Tests:** 61 bestanden. Zusätzlich mit Apache geprüft: Upgrade von 1.7.0, Update per Browser angelegt, angekündigt, E-Mail versendet, freigegeben; eine Test-Installation 1.3.0 hat Ankündigung und Update gesehen, 1.4.0 eingespielt (config und storage unverändert) und zurückgemeldet; eine manipulierte Datei wurde abgelehnt und als Fehler gemeldet.
+
 ## 1.7.0 – 25.11.2026 · Neue Funktion: Tickets
 
 **Neu**

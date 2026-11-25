@@ -42,6 +42,8 @@ use Admincenter\Licensing\LicenseKey;
 use Admincenter\Licensing\LicenseService as L;
 use Admincenter\Licensing\ProductModules;
 use Admincenter\Licensing\Signer;
+use Admincenter\Updates\UpdateException;
+use Admincenter\Updates\UpdateService as Upd;
 use Admincenter\Tickets\TicketException;
 use Admincenter\Tickets\TicketService as TK;
 
@@ -50,6 +52,7 @@ Config::set([
     'timezone' => 'Europe/Vienna',
     'license' => ['key_pepper' => bin2hex(random_bytes(32)), 'signing_secret' => $kp['secret'], 'token_ttl_hours' => 168, 'grace_days' => 7],
     'mail' => ['driver' => 'memory'],
+    'updates' => ['dir' => sys_get_temp_dir() . '/ac-test-releases-' . getmypid()],
 ]);
 
 $dsn = getenv('AC_TEST_DSN') ?: 'mysql:host=127.0.0.1;dbname=ac_test;charset=utf8mb4';
@@ -128,7 +131,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql', '008_module.sql', '009_tickets.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql', '008_module.sql', '009_tickets.sql', '010_updates.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -1332,6 +1335,194 @@ test('Tickets im Briefing von JARVIS und in der Suche', function () {
     $w = TK::create(['title' => 'Webformular kaputt', 'description' => 'x', 'priority' => 'urgent'], sys('WEBSITE'));
     ok(str_contains(json_encode(Briefing::build(null, true), JSON_UNESCAPED_UNICODE), 'Webformular kaputt'), 'Website-Ticket geht an JARVIS');
     eq('/tickets/' . $w['id'], Jarvis::search('Webformular kaputt', 10, true)[0]['path']);
+});
+
+echo "\nUpdates an Installationen (1.8.0)\n";
+
+function makeZip(array $files): string
+{
+    $f = tempnam(sys_get_temp_dir(), 'wbz') . '.zip';
+    $z = new ZipArchive();
+    $z->open($f, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    foreach ($files as $n => $c) {
+        $z->addFromString($n, $c);
+    }
+    $z->close();
+    return $f;
+}
+function updThrows(callable $fn, string $contains = ''): void
+{
+    try {
+        $fn();
+    } catch (UpdateException $e) {
+        if ($contains !== '' && !str_contains($e->getMessage(), $contains)) {
+            throw new RuntimeException("Falsche Meldung: {$e->getMessage()}");
+        }
+        return;
+    }
+    throw new RuntimeException('UpdateException erwartet');
+}
+
+test('Versionen vergleichen (SemVer, -test.N vor der fertigen Version)', function () {
+    eq(1, Upd::compare('1.10.0', '1.9.3'));
+    eq(-1, Upd::compare('1.4.0-test.1', '1.4.0'));
+    eq(1, Upd::compare('1.4.0-test.2', '1.4.0-test.1'));
+    eq(1, Upd::compare('1.4.0-test.1', '1.3.9'));
+    eq(0, Upd::compare('1.4.0', '1.4.0'));
+    ok(!Upd::validVersion('1.4') && !Upd::validVersion('1.4.0-beta') && Upd::validVersion('2.0.0-test.3'));
+});
+
+test('Update anlegen, ankündigen, freigeben – Installationen sehen genau das Richtige', function () use ($kp) {
+    $safety = product('SAFETYHUB');
+    $c = customer('Update GmbH');
+    $res = L::createPackage($c, $safety, 1, ['it@update.at']);
+    $key = $res['keys']['it@update.at'];
+    $tok = L::validate('SAFETYHUB', 'it@update.at', $key, 'inst-u1', 'server-1')['token'];
+    $lic = Upd::authenticate($tok);
+    ok($lic !== null, 'Bescheinigung als Anmeldung');
+    eq('inst-u1', $lic['installation_id']);
+    ok(Upd::authenticate($tok . 'x') === null, 'manipuliert');
+
+    updThrows(fn () => Upd::create(['product_id' => $safety, 'version' => '1.4', 'title' => 'x'], makeZip(['a' => 'b'])), 'HAUPT');
+    updThrows(fn () => Upd::create(['product_id' => $safety, 'version' => '1.4.0', 'title' => 'x'], null), 'ZIP');
+    $txt = tempnam(sys_get_temp_dir(), 'wbt');
+    file_put_contents($txt, 'kein zip');
+    updThrows(fn () => Upd::create(['product_id' => $safety, 'version' => '1.4.0', 'title' => 'x'], $txt), 'keine ZIP');
+    updThrows(fn () => Upd::create(['product_id' => $safety, 'version' => '1.4.0', 'title' => 'x'], makeZip(['../evil.php' => 'x'])), 'unzulässige');
+
+    $id = Upd::create(['product_id' => $safety, 'version' => '1.4.0', 'title' => 'QR-Unterweisung', 'notes' => "• neu\n• schneller", 'kind' => 'funktion'], makeZip(['safetyhub/index.php' => '<?php // 1.4.0']));
+    $r = Upd::get($id);
+    eq('draft', $r['status']);
+    ok(is_file(Upd::dir() . '/' . $r['file_name']) && strlen((string) $r['file_sha256']) === 64, 'Datei gespeichert');
+    updThrows(fn () => Upd::create(['product_id' => $safety, 'version' => '1.4.0', 'title' => 'x'], makeZip(['a' => 'b'])), 'schon');
+
+    // Entwurf: nichts sichtbar
+    $o = Upd::offer($lic, '1.3.0');
+    ok($o['update'] === null && $o['announcement'] === null, 'Entwurf unsichtbar');
+
+    // Angekündigt mit Datum in der Zukunft: Ankündigung, kein Download
+    Upd::update($id, ['version' => '1.4.0', 'title' => 'QR-Unterweisung', 'notes' => 'neu', 'available_at' => date('Y-m-d H:i', time() + 86400)]);
+    Upd::announce($id);
+    $o = Upd::offer($lic, '1.3.0');
+    ok($o['update'] === null, 'noch kein Download');
+    eq('1.4.0', $o['announcement']['version']);
+    ok($o['announcement']['available_at'] !== null);
+    // ... und ab dem Zeitpunkt von selbst freigegeben
+    $o = Upd::offer($lic, '1.3.0', time() + 2 * 86400);
+    eq('1.4.0', $o['update']['version'] ?? null, 'automatisch freigegeben');
+    // Wer schon 1.4.0 hat, bekommt nichts
+    $o = Upd::offer($lic, '1.4.0');
+    ok($o['update'] === null && $o['announcement'] === null);
+
+    Upd::release($id);
+    $o = Upd::offer($lic, '1.3.0');
+    $u = $o['update'];
+    eq('1.4.0', $u['version']);
+    $m = Signer::verify($u['manifest'], $kp['public']);
+    eq('SAFETYHUB', $m['product']);
+    eq(Upd::get($id)['file_sha256'], $m['sha256'], 'Manifest signiert die Prüfsumme');
+    eq(false, $u['auto_install']);
+
+    // Rückmeldungen
+    Upd::track($id, $lic, 'notified', '1.3.0');
+    Upd::track($id, $lic, 'downloaded');
+    Upd::track($id, $lic, 'notified', '1.3.0'); // überschreibt den späteren Stand nicht
+    eq('downloaded', Db::value('SELECT status FROM release_installs WHERE release_id = ?', [$id]));
+    Upd::track($id, $lic, 'installed');
+    Upd::seen((int) $lic['license_id'], 'inst-u1', '1.4.0');
+    eq(1, Upd::counts($id)['installed']);
+    eq(1, Upd::versionSpread($safety)['1.4.0'] ?? 0);
+    eq('1.4.0', array_key_first(Upd::versionSpread($safety)), 'neueste zuerst');
+    $inst = array_values(array_filter(Upd::installations($safety, $id), static fn ($i) => $i['installation_id'] === 'inst-u1'));
+    eq('installed', $inst[0]['install_status']);
+    eq('1.4.0', $inst[0]['version']);
+
+    // Zurückziehen: nicht mehr angeboten, Entwurf-Löschen nur für Entwürfe
+    Upd::withdraw($id);
+    ok(Upd::offer($lic, '1.3.0')['update'] === null, 'zurückgezogen');
+    updThrows(fn () => Upd::delete($id), 'Entwürfe');
+    updThrows(fn () => Upd::replaceFile($id, makeZip(['a' => 'b'])), 'Entwurf');
+    ok((int) Db::value("SELECT COUNT(*) FROM audit_log WHERE action IN ('update_angelegt','update_angekuendigt','update_freigegeben','update_zurueckgezogen') AND entity_id = ?", [$id]) === 4, 'Protokoll');
+
+    // Gesperrte Lizenz: Bescheinigung reicht nicht mehr
+    L::setStatus((int) $lic['license_id'], 'suspended');
+    ok(Upd::authenticate($tok) === null, 'gesperrt');
+    L::setStatus((int) $lic['license_id'], 'active');
+    ok(Upd::authenticate($tok) !== null);
+});
+
+test('Mindestversion, Testversionen, Teil-Verteilung und E-Mail-Ankündigung', function () {
+    $elina = product('ELINA');
+    $c = customer('Boot GmbH');
+    $std = L::createPackage($c, $elina, 2, ['a@boot.at', 'b@boot.at']);
+    $tst = L::createPackage($c, $elina, 1, ['t@boot.at'], 'TEST');
+    $licA = Upd::authenticate(L::validate('ELINA', 'a@boot.at', $std['keys']['a@boot.at'], 'boot-a')['token']);
+    $licT = Upd::authenticate(L::validate('ELINA', 't@boot.at', $tst['keys']['t@boot.at'], 'boot-t')['token']);
+
+    $v2 = Upd::create(['product_id' => $elina, 'version' => '2.0.0', 'title' => 'Hauptversion', 'kind' => 'haupt', 'min_version' => '1.5.0'], makeZip(['x.php' => '2']));
+    $v15 = Upd::create(['product_id' => $elina, 'version' => '1.5.0', 'title' => 'Zwischenschritt'], makeZip(['x.php' => '1.5']));
+    $t = Upd::create(['product_id' => $elina, 'version' => '2.1.0-test.1', 'title' => 'Test'], makeZip(['x.php' => 't']));
+    updThrows(fn () => Upd::create(['product_id' => $elina, 'version' => '3.0.0', 'title' => 'x', 'min_version' => '3.0.0'], makeZip(['a' => 'b'])), 'kleiner');
+    Upd::release($v2);
+    Upd::release($v15);
+    Upd::release($t);
+
+    // 1.2.0 muss erst auf 1.5.0
+    $o = Upd::offer($licA, '1.2.0');
+    eq('1.5.0', $o['update']['version']);
+    eq('2.0.0', $o['blocked']['version']);
+    // 1.5.0 darf direkt auf 2.0.0, Testversion sieht nur die TEST-Edition
+    $o = Upd::offer($licA, '1.5.0');
+    eq('2.0.0', $o['update']['version']);
+    ok($o['blocked'] === null);
+    eq('2.1.0-test.1', Upd::offer($licT, '2.0.0')['update']['version']);
+    ok(Upd::offer($licA, '2.0.0')['update'] === null, 'keine Testversion für STANDARD');
+
+    // Teil-Verteilung: fester Topf je Installation, ca. der eingestellte Anteil
+    Db::run('UPDATE releases SET rollout_percent = 30 WHERE id = ?', [$v2]);
+    $r = Upd::get($v2);
+    $in = 0;
+    for ($i = 0; $i < 1000; $i++) {
+        $in += Upd::inRollout($r, 'inst-' . $i) ? 1 : 0;
+    }
+    ok($in > 240 && $in < 360, "Anteil $in von 1000");
+    eq(Upd::inRollout($r, 'inst-7'), Upd::inRollout($r, 'inst-7'));
+    // Wer noch nicht dran ist, sieht es als Ankündigung
+    $out = null;
+    for ($i = 0; $i < 50 && $out === null; $i++) {
+        if (!Upd::inRollout($r, 'x' . $i)) {
+            $out = 'x' . $i;
+        }
+    }
+    $o = Upd::offer(['product' => 'ELINA', 'edition' => 'STANDARD', 'installation_id' => $out], '1.5.0');
+    ok($o['update'] === null && $o['announcement']['version'] === '2.0.0', 'außerhalb des Anteils: Ankündigung');
+
+    // E-Mail an aktive Lizenznehmer, Testversion nur an TEST/INTERN
+    $boot = static fn (array $rc): array => array_values(array_filter(array_column($rc, 'email'), static fn ($e) => str_ends_with($e, '@boot.at')));
+    eq(['a@boot.at', 'b@boot.at', 't@boot.at'], $boot(Upd::recipients($v2)));
+    eq(['t@boot.at'], array_column(Upd::recipients($t), 'email'), 'Testversion nur an TEST/INTERN');
+    Mailer::$sent = [];
+    eq(['sent' => count(Upd::recipients($v2)), 'failed' => 0], Upd::sendAnnouncement($v2));
+    ok(str_contains(Mailer::$sent[0]['subject'], 'ELINA 2.0.0'), Mailer::$sent[0]['subject']);
+    ok(str_contains(Mailer::$sent[0]['body'], 'Hauptversion'));
+    updThrows(fn () => Upd::sendAnnouncement(Upd::create(['product_id' => $elina, 'version' => '2.2.0', 'title' => 'E'], makeZip(['a' => 'b']))), 'ankündigen');
+});
+
+test('Entwurf bearbeiten, Datei tauschen und löschen', function () {
+    $p = product('LOGIGPRO');
+    $id = Upd::create(['product_id' => $p, 'version' => '1.0.1', 'title' => 'Korrektur', 'kind' => 'korrektur'], makeZip(['a.php' => '1']));
+    $old = Upd::get($id);
+    Upd::replaceFile($id, makeZip(['a.php' => '2']));
+    $new = Upd::get($id);
+    ok($old['file_sha256'] !== $new['file_sha256'] && !is_file(Upd::dir() . '/' . $old['file_name']), 'alte Datei weg');
+    Upd::update($id, ['version' => '1.0.2', 'title' => 'Korrektur 2', 'priority' => 'sicherheit', 'rollout_percent' => '50']);
+    $r = Upd::get($id);
+    eq('1.0.2', $r['version']);
+    eq('sicherheit', $r['priority']);
+    eq(50, (int) $r['rollout_percent']);
+    Upd::delete($id);
+    ok(!is_file(Upd::dir() . '/' . $new['file_name']));
+    updThrows(fn () => Upd::get($id), 'nicht gefunden');
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

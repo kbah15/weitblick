@@ -25,7 +25,8 @@ final class WeitblickLicense
         private string $productCode,
         private string $publicKeyB64,
         private string $cacheFile,
-        private int $timeoutSeconds = 8
+        private int $timeoutSeconds = 8,
+        private string $version = ''   // ab Admincenter 1.8.0: installierte Version mitschicken (z. B. APP_VERSION)
     ) {
     }
 
@@ -44,6 +45,7 @@ final class WeitblickLicense
             'license_key' => $licenseKey,
             'installation_id' => $this->installationId(),
             'label' => (string) ($_SERVER['SERVER_NAME'] ?? gethostname()),
+            'version' => $this->version,
         ]);
 
         if ($response === null) {

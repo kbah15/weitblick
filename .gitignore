@@ -2,3 +2,8 @@ admincenter/config/config.php
 admincenter/storage/logs/*
 !admincenter/storage/logs/.gitkeep
 *.zip
+admincenter/storage/releases/*
+!admincenter/storage/releases/.htaccess
+!admincenter/storage/releases/eingang/
+admincenter/storage/releases/eingang/*
+!admincenter/storage/releases/eingang/.gitkeep

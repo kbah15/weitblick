@@ -16,6 +16,8 @@ use Admincenter\Sales\PublicQuote;
 use Admincenter\Licensing\LicenseService;
 use Admincenter\Licensing\Signer;
 use Admincenter\Tickets\TicketApi;
+use Admincenter\Updates\UpdateApi;
+use Admincenter\Updates\UpdateService;
 
 /**
  * Lizenz-API für WEITBLICK-Produkte.
@@ -34,6 +36,8 @@ use Admincenter\Tickets\TicketApi;
  *   /api/v1/jarvis/…                – Briefing, Suche und Vorschläge für den JARVIS-Dienst (Schlüssel nötig)
  * Tickets (1.7.0):
  *   /api/v1/tickets…                – Systeme (ELINA, JARVIS, SafetyHub, Website …) melden Tickets (Schlüssel je System)
+ * Updates (1.8.0):
+ *   POST /api/v1/updates/{check,download,report} – Installationen holen Updates (mit Lizenzbescheinigung)
  * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md, docs/JARVIS.md, docs/TICKETS.md
  */
 final class Api
@@ -59,6 +63,9 @@ final class Api
             }
             if (str_starts_with($path, '/api/v1/jarvis/')) {
                 JarvisApi::handle($method, $path);
+            }
+            if (str_starts_with($path, '/api/v1/updates/')) {
+                UpdateApi::handle($method, $path);
             }
             if ($path === '/api/v1/tickets' || str_starts_with($path, '/api/v1/tickets/')) {
                 TicketApi::handle($method, $path);
@@ -96,6 +103,10 @@ final class Api
         );
         if (!$result['valid'] && in_array($result['reason'], ['invalid_key', 'email_mismatch', 'invalid_request'], true)) {
             RateLimit::hit('api', $ip);
+        }
+        if ($result['valid']) {
+            // Ab 1.8.0: installierte Version merken (optional mitgeschickt)
+            UpdateService::seen((int) $result['license']['license_id'], trim($str('installation_id')), trim($str('version')));
         }
         Http::json($result, $result['valid'] ? 200 : 403);
     }

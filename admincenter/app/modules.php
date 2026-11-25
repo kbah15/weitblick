@@ -15,6 +15,7 @@ return [
     Admincenter\Modules\Customers\CustomersModule::class,
     Admincenter\Modules\Licenses\LicensesModule::class,
     Admincenter\Modules\Products\ProductsModule::class,
+    Admincenter\Modules\Updates\UpdatesModule::class,
     Admincenter\Modules\Email\EmailModule::class,
     Admincenter\Modules\System\SystemModule::class,
 ];
