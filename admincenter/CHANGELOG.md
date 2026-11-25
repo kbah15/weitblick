@@ -2,6 +2,19 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.6.0 – 25.11.2026 · Neue Funktion: Module je Lizenzpaket
+
+**Neu**
+- **Modulkatalog je Produkt** unter Produkte → Module (eine Zeile je Modul „CODE = Name“). SafetyHub ist mit 8 Modulen vorbelegt: Arbeitsmittel, Unterweisung & Lernbereich, Monteure & Portal, Sicherheit am Bau, Unfälle & AUVA, Nachweise/Arbeitsstoffe/PSA, SVP-Paket, KI-Assistent.
+- **Module und Benutzerkonten je Lizenzpaket:** beim Anlegen anhaken (es erscheinen nur die Module des gewählten Produkts), im Paket jederzeit aufstocken oder reduzieren – ohne neuen Schlüssel. Jede Änderung steht im Protokoll.
+- **Lizenz-API:** Für Produkte mit Modulen enthalten Antwort und signierte Bescheinigung `modules` und `max_users` (`v` = 2). Andere Produkte bleiben unverändert. Damit funktioniert die Firmenlizenz von SafetyHub 1.3.0 (Basis + Module).
+
+**Datenbank:** `008_module.sql` (Spalten `products.modules`, `license_packages.modules`, `license_packages.max_users`), läuft beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Danach unter Produkte → SafetyHub → Module die Liste prüfen und bei bestehenden SafetyHub-Paketen die Module anhaken.
+
+**Tests:** 51 bestanden. Zusätzlich gegen SafetyHub 1.3.0 geprüft (gültig, Module aufgestockt, Paket gesperrt und entsperrt).
+
 ## 1.5.0 – 25.11.2026 · Neue Funktion: JARVIS
 
 **Neu**

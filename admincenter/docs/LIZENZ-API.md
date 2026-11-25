@@ -74,6 +74,18 @@ Antwort **429** `rate_limited`: mehr als 30 Fehlversuche (falscher Schlüssel/E-
 
 Inhalt: `license_id, product, email, edition, customer, valid_until, v, installation_id, iat, exp, grace_days`.
 
+**Ab 1.6.0 – Module und Benutzeranzahl:** Hat das Produkt einen Modulkatalog (Produkte → Module, z. B. SafetyHub), stehen zusätzlich in Antwort (`license`) und Bescheinigung:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `modules` | Liste der freigeschalteten Modulcodes, z. B. `["ARBEITSMITTEL","UNTERWEISUNG"]`; leer = nur Basis |
+| `max_users` | erlaubte aktive Benutzerkonten je Installation, `null` = unbegrenzt |
+
+`v` ist dann `2`. Produkte ohne Modulkatalog bekommen beide Felder nicht (wie bis 1.5.0, `v` = 1).
+Module und Benutzerzahl lassen sich im Paket ändern, **ohne neuen Schlüssel**; das Produkt bekommt die Änderung bei der nächsten Online-Prüfung (SafetyHub fragt einmal täglich).
+
+Modulkatalog SafetyHub (Migration `008_module.sql`): `ARBEITSMITTEL`, `UNTERWEISUNG`, `MONTEURE`, `BAU`, `UNFAELLE`, `NACHWEISE`, `SVP`, `KI`. Die Codes müssen mit `app/lib/modules.php` in SafetyHub übereinstimmen.
+
 Das Produkt prüft mit dem **öffentlichen Schlüssel** (Admincenter → System & Update, oder `GET /api/v1/public-key`):
 
 1. Signatur gültig?

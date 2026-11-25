@@ -234,3 +234,7 @@ ul.brief li.warn-item { border-left-color: var(--warn); }
 .suggestion:first-of-type { border-top: 0; }
 .suggestion-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .suggestion-body { background: var(--bg); border-radius: 6px; padding: 10px 12px; margin: 8px 0; }
+/* 1.6.0 Module je Lizenzpaket */
+fieldset.modules { margin: 8px 0 12px; }
+fieldset.modules legend { font-weight: 600; margin-bottom: 4px; }
+fieldset.modules code { color: var(--muted); font-size: .8rem; }

@@ -11,6 +11,8 @@ use Admincenter\Core\Module;
 use Admincenter\Core\Router;
 use Admincenter\Core\Session;
 use Admincenter\Core\View;
+use Admincenter\Licensing\LicenseException;
+use Admincenter\Licensing\ProductModules;
 use Admincenter\Sales\PriceList;
 use Admincenter\Sales\SalesException;
 
@@ -77,6 +79,21 @@ final class ProductsModule implements Module
             Audit::log('preise_geaendert', 'product', $id, (string) $p['code']);
             Session::flash('ok', 'Preisliste für ' . $p['name'] . ' gespeichert.');
             Http::redirect('/produkte/' . $id . '/preise');
+        });
+
+        $router->post('/produkte/{id}/module', function (int $id): void {
+            Auth::require('admin');
+            $p = $this->product($id);
+            try {
+                $catalog = ProductModules::normalizeCatalog(Http::post('modules'));
+            } catch (LicenseException $e) {
+                Session::flash('error', $e->getMessage());
+                Http::redirect('/produkte');
+            }
+            Db::run('UPDATE products SET modules = ? WHERE id = ?', [$catalog === '' ? null : $catalog, $id]);
+            Audit::log('produkt_module', 'product', $id, (string) $p['code'] . ': ' . count(ProductModules::parse($catalog)) . ' Module');
+            Session::flash('ok', 'Module für ' . $p['name'] . ' gespeichert.');
+            Http::redirect('/produkte');
         });
 
         $router->post('/produkte/{id}/aktiv', function (int $id): void {

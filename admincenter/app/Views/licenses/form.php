@@ -1,4 +1,4 @@
-<?php use Admincenter\Licensing\LicenseService; ?>
+<?php use Admincenter\Licensing\LicenseService; use Admincenter\Licensing\ProductModules; ?>
 <h1>Neues Lizenzpaket</h1>
 <?php if ($error !== ''): ?><div class="flash error"><?= e($error) ?></div><?php endif; ?>
 <?php if (!$customers): ?>
@@ -55,6 +55,18 @@
     <label>Gültig ab<input type="date" name="valid_from" value="<?= e($v['valid_from'] ?? date('Y-m-d')) ?>"></label>
     <label>Gültig bis<input type="date" name="valid_until" value="<?= e($v['valid_until'] ?? '') ?>"><span class="hint">leer = unbefristet</span></label>
   </div>
+  <?php $chosen = is_array($v['modules'] ?? null) ? $v['modules'] : []; $withModules = array_filter($products, static fn ($p) => ProductModules::parse($p['modules'] ?? null) !== []); ?>
+  <?php foreach ($withModules as $p): $cat = ProductModules::parse($p['modules']); $isSel = (int) ($v['product_id'] ?? 0) === (int) $p['id']; ?>
+  <fieldset class="plain modules" data-modules-for="<?= e($p['id']) ?>">
+    <legend>Module für <?= e($p['name']) ?> <span class="hint">(gilt nur, wenn oben <?= e($p['name']) ?> gewählt ist; nicht angehakt = nur Basis)</span></legend>
+    <?php foreach ($cat as $code => $name): ?>
+      <label class="check"><input type="checkbox" name="modules[<?= e($p['id']) ?>][]" value="<?= e($code) ?>"<?= $isSel && in_array($code, $chosen, true) ? ' checked' : '' ?>> <?= e($name) ?> <code><?= e($code) ?></code></label>
+    <?php endforeach; ?>
+  </fieldset>
+  <?php endforeach; ?>
+  <?php if ($withModules): ?>
+  <label>Benutzerkonten je Installation<input type="number" name="max_users" min="1" max="100000" value="<?= e($v['max_users'] ?? '') ?>" placeholder="leer = unbegrenzt"><span class="hint">Nur bei Produkten mit Modulen (z. B. SafetyHub): so viele aktive Benutzerkonten erlaubt das Produkt. Für eine Firmenlizenz: 1 Lizenz, Module und Benutzerzahl hier einstellen.</span></label>
+  <?php endif; ?>
   <label>Notiz<input name="note" value="<?= e($v['note'] ?? '') ?>" placeholder="z. B. Angebot 2026-14"></label>
   <label class="check"><input type="checkbox" name="send" value="1" checked> Schlüssel sofort per E-Mail an die Lizenznehmer senden</label>
   <div class="actions"><button class="primary">Paket anlegen und Schlüssel erzeugen</button><a href="<?= e(url('/lizenzen')) ?>">Abbrechen</a></div>

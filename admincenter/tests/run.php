@@ -40,6 +40,7 @@ use Admincenter\Mail\MailTemplates;
 use Admincenter\Licensing\LicenseException;
 use Admincenter\Licensing\LicenseKey;
 use Admincenter\Licensing\LicenseService as L;
+use Admincenter\Licensing\ProductModules;
 use Admincenter\Licensing\Signer;
 
 $kp = Signer::generateKeypair();
@@ -125,7 +126,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql', '008_module.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -1085,6 +1086,42 @@ test('Briefing aus echten Daten und tägliche E-Mail', function () {
     ok(str_contains((string) $m['html'], '/jarvis'), 'Link ins Admincenter');
     jthrows(fn () => Jarvis::sendBriefing('keine-adresse'), 'E-Mail');
     Settings::set('jarvis.briefing_enabled', '0');
+});
+
+echo "\nModule je Lizenzpaket (1.6.0)\n";
+
+test('SafetyHub hat 8 Module, Katalog wird geprüft und normalisiert', function () {
+    $cat = ProductModules::forProduct(product('SAFETYHUB'));
+    eq(8, count($cat));
+    eq('Sicherheit am Bau', $cat['BAU']);
+    eq("A-1 = Erstes\nZWEI = ZWEI", ProductModules::normalizeCatalog("# Kommentar\n a-1 = Erstes \n\nzwei"));
+    eq([], ProductModules::forProduct(product('ELINA')), 'andere Produkte ohne Module');
+});
+
+test('Firmenlizenz: Module und Benutzerzahl stehen in der signierten Bescheinigung', function () use ($kp) {
+    $c = customer('Modul GmbH');
+    $safety = product('SAFETYHUB');
+    $res = L::createPackage($c, $safety, 1, ['firma@modul.at'], 'STANDARD', null, null, 3, '', ['bau', 'ARBEITSMITTEL'], 15);
+    $pkg = $res['package_id'];
+    $key = $res['keys']['firma@modul.at'];
+    $r = L::validate('SAFETYHUB', 'firma@modul.at', $key, 'inst-m');
+    eq(true, $r['valid'], $r['reason']);
+    $p = Signer::verify($r['token'], $kp['public']);
+    eq(['ARBEITSMITTEL', 'BAU'], $p['modules'], 'Reihenfolge wie im Katalog');
+    eq(15, $p['max_users']);
+    eq(2, $p['v']);
+    // Aufstocken ohne neuen Schlüssel
+    L::setModules($pkg, ['ARBEITSMITTEL', 'BAU', 'KI'], null);
+    $p = Signer::verify(L::validate('SAFETYHUB', 'firma@modul.at', $key, 'inst-m')['token'], $kp['public']);
+    eq(['ARBEITSMITTEL', 'BAU', 'KI'], $p['modules']);
+    eq(null, $p['max_users']);
+    ok(str_contains((string) Db::value("SELECT details FROM audit_log WHERE action = 'lizenzpaket_module' ORDER BY id DESC LIMIT 1"), '+KI'), 'Protokoll');
+    throws(fn () => L::setModules($pkg, ['GIBTSNICHT'], null), 'GIBTSNICHT');
+    throws(fn () => L::createPackage($c, $safety, 1, [], 'STANDARD', null, null, 3, '', [], 0), 'Benutzerkonten');
+    // Produkt ohne Module: kein Feld modules, Version 1 wie bisher
+    $e = L::createPackage($c, product('ELINA'), 1, ['elina@modul.at']);
+    $pe = Signer::verify(L::validate('ELINA', 'elina@modul.at', $e['keys']['elina@modul.at'], 'inst-e')['token'], $kp['public']);
+    ok(!array_key_exists('modules', $pe) && $pe['v'] === 1, 'ELINA unverändert');
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

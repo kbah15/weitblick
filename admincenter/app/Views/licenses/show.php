@@ -1,6 +1,9 @@
 <?php
 use Admincenter\Core\Auth;
 use Admincenter\Licensing\LicenseService;
+use Admincenter\Licensing\ProductModules;
+$catalog = ProductModules::parse($pkg['product_modules'] ?? null);
+$pkgModules = ProductModules::decode($pkg['modules'] ?? null);
 $staff = Auth::can('staff');
 $free = (int) $pkg['seats'] - $used;
 ?>
@@ -15,6 +18,10 @@ $free = (int) $pkg['seats'] - $used;
     <dt>Lizenzen</dt><dd><?= e($used) ?> von <?= e($pkg['seats']) ?> vergeben<?= $free > 0 ? ' · ' . e($free) . ' frei' : '' ?></dd>
     <dt>Edition</dt><dd><?= e($pkg['edition']) ?></dd>
     <dt>Geräte je Lizenz</dt><dd><?= e($pkg['max_activations']) ?></dd>
+    <?php if ($catalog): ?>
+    <dt>Module</dt><dd data-paket-module><?php $names = array_map(static fn ($c) => $catalog[$c] ?? $c, array_intersect($pkgModules, array_keys($catalog))); ?><?= $names ? e(implode(', ', $names)) : '<span class="muted">nur Basis</span>' ?></dd>
+    <dt>Benutzerkonten</dt><dd><?= e($pkg['max_users'] !== null ? $pkg['max_users'] : 'unbegrenzt') ?></dd>
+    <?php endif; ?>
     <dt>Gültig</dt><dd><?= e(date_de($pkg['valid_from'])) ?> bis <?= e($pkg['valid_until'] ? date_de($pkg['valid_until']) : 'unbefristet') ?></dd>
     <dt>Status</dt><dd><span class="badge <?= e($pkg['status']) ?>"><?= e(LicenseService::PACKAGE_STATUS[$pkg['status']] ?? $pkg['status']) ?></span></dd>
     <?php if ($pkg['note']): ?><dt>Notiz</dt><dd><?= e($pkg['note']) ?></dd><?php endif; ?>
@@ -87,6 +94,15 @@ $free = (int) $pkg['seats'] - $used;
       </select>
     </label>
   </div>
+  <?php if ($catalog): ?>
+  <fieldset class="plain modules">
+    <legend>Module <span class="hint">Änderung gilt ohne neuen Schlüssel ab der nächsten Prüfung durch das Produkt</span></legend>
+    <?php foreach ($catalog as $code => $name): ?>
+      <label class="check"><input type="checkbox" name="modules[<?= e($pkg['product_id']) ?>][]" value="<?= e($code) ?>"<?= in_array($code, $pkgModules, true) ? ' checked' : '' ?>> <?= e($name) ?> <code><?= e($code) ?></code></label>
+    <?php endforeach; ?>
+  </fieldset>
+  <label>Benutzerkonten je Installation<input type="number" name="max_users" min="1" max="100000" value="<?= e($pkg['max_users'] ?? '') ?>" placeholder="leer = unbegrenzt"></label>
+  <?php endif; ?>
   <label>Notiz<input name="note" value="<?= e($pkg['note']) ?>"></label>
   <div class="actions"><button class="primary">Speichern</button></div>
 </form>
