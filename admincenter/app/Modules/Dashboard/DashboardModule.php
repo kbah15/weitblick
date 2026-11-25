@@ -64,6 +64,13 @@ final class DashboardModule implements Module
                      WHERE status IN ('new', 'open') ORDER BY FIELD(status, 'new') DESC, received_at DESC LIMIT 8"
                 ),
                 'newInquiries' => (int) Db::value("SELECT COUNT(*) FROM inquiries WHERE status = 'new'"),
+                'ticketsOpen' => (int) Db::value("SELECT COUNT(*) FROM tickets WHERE status IN ('new', 'open', 'waiting')"),
+                'ticketsUrgent' => (int) Db::value("SELECT COUNT(*) FROM tickets WHERE status IN ('new', 'open', 'waiting') AND priority = 'urgent'"),
+                'tickets' => Db::all(
+                    "SELECT t.id, t.number, t.title, t.status, t.priority, t.created_at, s.name AS system_name, s.color AS system_color
+                     FROM tickets t LEFT JOIN ticket_systems s ON s.id = t.system_id
+                     WHERE t.status IN ('new', 'open') ORDER BY FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), FIELD(t.status, 'new') DESC, t.created_at DESC LIMIT 8"
+                ),
                 'unsent' => (int) Db::value("SELECT COUNT(*) FROM licenses WHERE status = 'active' AND sent_at IS NULL"),
                 'recent' => Db::all(
                     'SELECT a.*, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 10'

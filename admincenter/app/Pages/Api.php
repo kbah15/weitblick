@@ -15,6 +15,7 @@ use Admincenter\Jarvis\JarvisService;
 use Admincenter\Sales\PublicQuote;
 use Admincenter\Licensing\LicenseService;
 use Admincenter\Licensing\Signer;
+use Admincenter\Tickets\TicketApi;
 
 /**
  * Lizenz-API für WEITBLICK-Produkte.
@@ -31,7 +32,9 @@ use Admincenter\Licensing\Signer;
  *   GET  /api/v1/angebot/pdf?t=…    – Angebot als PDF
  * JARVIS (1.5.0):
  *   /api/v1/jarvis/…                – Briefing, Suche und Vorschläge für den JARVIS-Dienst (Schlüssel nötig)
- * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md, docs/JARVIS.md
+ * Tickets (1.7.0):
+ *   /api/v1/tickets…                – Systeme (ELINA, JARVIS, SafetyHub, Website …) melden Tickets (Schlüssel je System)
+ * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md, docs/JARVIS.md, docs/TICKETS.md
  */
 final class Api
 {
@@ -56,6 +59,9 @@ final class Api
             }
             if (str_starts_with($path, '/api/v1/jarvis/')) {
                 JarvisApi::handle($method, $path);
+            }
+            if ($path === '/api/v1/tickets' || str_starts_with($path, '/api/v1/tickets/')) {
+                TicketApi::handle($method, $path);
             }
             if ($method === 'GET' && $path === '/api/v1/kalender.ics') {
                 self::calendarExport();

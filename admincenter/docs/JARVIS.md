@@ -34,7 +34,7 @@ Jede Antwort enthält `"context": "WEITBLICK"`.
 ```json
 {"context":"WEITBLICK","date":"2026-11-25","summary":"Heute: 2 Termine, 1 neue Anfrage.","count":3,
  "sections":[{"key":"termine","title":"Termine heute","items":[{"text":"10:00–11:30 Vorführung SafetyHub","detail":"Teams","level":"info","url":"https://…"}]},
-             {"key":"anfragen","title":"Anfragen","items":[…]}, {"key":"angebote",…}, {"key":"auftraege",…}, {"key":"lizenzen",…}, {"key":"vorschlaege",…}]}
+             {"key":"anfragen","title":"Anfragen","items":[…]}, {"key":"tickets",…}, {"key":"angebote",…}, {"key":"auftraege",…}, {"key":"lizenzen",…}, {"key":"vorschlaege",…}]}
 ```
 `level` ist `info` oder `warn` (überfällig, abgelaufen, seit 3 Tagen ohne Antwort).
 

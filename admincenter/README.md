@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.5.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender**, **Angebote & Aufträge** und **JARVIS**.
+Zentrale Steuerplattform von WEITBLICK. Version **1.7.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender**, **Angebote & Aufträge**, **JARVIS** und **Tickets**.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -17,6 +17,7 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - **Preisliste für Lizenzen:** Staffelpreise je Produkt, Edition und Abrechnung plus Einrichtungsgebühr, werden im Angebot automatisch eingesetzt.
 - **Angebote & Aufträge:** Angebot aus Anfrage oder für einen Kunden mit Positionen, Mengen, Rabatt und Umsatzsteuer (auch Kleinunternehmer), PDF mit Logo und Firmendaten, Versand per E-Mail mit PDF und Link, Online-Annahme durch den Kunden, daraus automatisch ein Auftrag mit Status und Fälligkeit. Rechnungen bleiben im bestehenden Programm → [docs/ANGEBOTE.md](docs/ANGEBOTE.md).
 - **JARVIS:** Tagesbriefing aus den echten Daten (im Cockpit, auf der JARVIS-Seite und jeden Morgen per E-Mail), Suche über Kunden, Anfragen, Angebote, Aufträge und Lizenzen, Schnittstelle für den eigenen JARVIS-Dienst: er liest das Briefing und legt Antwortentwürfe und Notizen als Vorschläge ab, die erst nach Freigabe übernommen werden → [docs/JARVIS.md](docs/JARVIS.md).
+- **Tickets:** zentrale Anlaufstelle für Tickets aus allen Systemen (ELINA, JARVIS, SafetyHub, Website …). Jedes System meldet über die Schnittstelle mit eigenem Schlüssel; Liste mit Filter nach System und Priorität, Zuweisung, Status, interne Notizen, Antworten (für das System sichtbar und per E-Mail), im Cockpit und im JARVIS-Briefing → [docs/TICKETS.md](docs/TICKETS.md), PHP-Client in [clients/php](clients/php/WeitblickTickets.php).
 - **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen
@@ -55,6 +56,7 @@ app/Licensing/   Lizenzlogik: Schlüssel, Signatur, LicenseService
 app/Inquiries/   Anfragen: InquiryService, Postfach-Abruf (IMAP ohne PHP-Erweiterung), MIME-Leser
 app/Calendar/    Kalender: CalendarService, ICS-Leser mit Serienterminen
 app/Jarvis/      JARVIS: Briefing, Vorschläge, Suche, Schnittstelle für den JARVIS-Dienst
+app/Tickets/     Tickets: TicketService, Schnittstelle für die Systeme (Schlüssel je System)
 app/Sales/       Angebote & Aufträge: SalesService, Preisliste, Angebots-PDF, Online-Angebot, Firmendaten
 app/Pdf/         Kleiner PDF-Schreiber ohne Fremdbibliothek
 app/Mail/        E-Mail-Designer: Gestaltung, Vorlagen, HTML-Mail

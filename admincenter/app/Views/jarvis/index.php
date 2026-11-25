@@ -66,7 +66,7 @@ $staff = Auth::can('staff');
   <h2>Suchen</h2>
   <form class="filter" method="get" action="<?= e(url('/jarvis')) ?>">
     <?= route_field('/jarvis') ?>
-    <input type="search" name="q" value="<?= e($q) ?>" placeholder="Kunde, E-Mail, Anfrage-, Angebots- oder Auftragsnummer …" aria-label="Suchbegriff"><button>Suchen</button>
+    <input type="search" name="q" value="<?= e($q) ?>" placeholder="Kunde, E-Mail, Anfrage-, Ticket-, Angebots- oder Auftragsnummer …" aria-label="Suchbegriff"><button>Suchen</button>
   </form>
   <?php if ($q !== ''): ?>
     <?php if (!$results): ?><p class="muted"><?= mb_strlen($q) < 2 ? 'Bitte mindestens 2 Zeichen eingeben.' : 'Nichts gefunden.' ?></p><?php else: ?>

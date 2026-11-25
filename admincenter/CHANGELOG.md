@@ -2,6 +2,25 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.7.0 – 25.11.2026 · Neue Funktion: Tickets
+
+**Neu**
+- Menüpunkt **Tickets**: die zentrale Anlaufstelle für Tickets aus allen Systemen (ELINA, JARVIS, SafetyHub, WEITBLICK-Website und weitere). Nummern `T-2026-0001`.
+- **Liste** mit Ansichten Offen, Neu, In Bearbeitung, Wartet, Gelöst, Geschlossen und Alle, Filter nach System (mit Farbe und Zahl offener Tickets), Priorität, „nur meine“ und Suche. Dringende Tickets stehen oben und werden eigens angezeigt.
+- **Ticket bearbeiten:** übernehmen, Status, Priorität (Dringend, Hoch, Normal, Niedrig), Art (Störung, Fehler, Frage, Wunsch, Sonstiges), zuweisen (mit Mail an die Person), Kunde verknüpfen, interne Notizen. **Antworten** stehen im Verlauf, das meldende System sieht sie, und auf Wunsch gehen sie per E-Mail an den Melder.
+- **Schnittstelle für die Systeme** (`/api/v1/tickets`): Ticket melden, Status und Antworten abfragen, Nachtrag schicken, geänderte Tickets abholen. **Jedes System hat seinen eigenen Schlüssel** (unter Tickets → Systeme & Schlüssel, nur der Hash wird gespeichert), sieht nur seine eigenen Tickets und nie interne Notizen. Gleiche Referenz legt kein zweites Ticket an. Falsche Schlüssel werden nach 10 Versuchen in 15 Minuten gesperrt.
+- **Systeme** ELINA, JARVIS, SafetyHub und WEITBLICK Website sind vorangelegt; weitere lassen sich anlegen. Je System: Farbe, Produkt, Standard-Zuständige, eigene Benachrichtigungsadressen, aktiv, für JARVIS sichtbar.
+- Kunde wird über die E-Mail des Melders erkannt, auch wenn er nur Lizenznehmer ist.
+- Neue Vorlagen im E-Mail-Designer: „Ticket: Benachrichtigung ans Team“, „Ticket: Zugewiesen“, „Ticket: Antwort“.
+- **Cockpit:** Kachel „offene Tickets“ und die wichtigsten offenen Tickets. **JARVIS:** Tickets im Tagesbriefing und in der Suche.
+- Fertiger PHP-Client `clients/php/WeitblickTickets.php`, Beschreibung mit Beispielen für PHP, Python und curl in `docs/TICKETS.md`.
+
+**Datenbank:** `009_tickets.sql` (neue Tabellen `ticket_systems`, `tickets`, `ticket_events`), läuft beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Danach unter Tickets → Systeme & Schlüssel je System einen Schlüssel erzeugen und im jeweiligen System hinterlegen.
+
+**Tests:** 57 bestanden.
+
 ## 1.6.0 – 25.11.2026 · Neue Funktion: Module je Lizenzpaket
 
 **Neu**
