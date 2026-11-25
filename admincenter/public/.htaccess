@@ -6,3 +6,8 @@ DirectoryIndex index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [QSA,L]
 </IfModule>
+
+# JARVIS-Schnittstelle (1.5.0): Authorization-Header auch bei PHP über FastCGI/FPM an PHP weitergeben
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>

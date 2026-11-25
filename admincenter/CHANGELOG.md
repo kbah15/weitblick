@@ -2,6 +2,21 @@
 
 Versionsregeln: HAUPT.NEBEN.KORREKTUR wie bei SafetyHub und ELINA. Neuester Eintrag oben.
 
+## 1.5.0 – 25.11.2026 · Neue Funktion: JARVIS
+
+**Neu**
+- Menüpunkt **JARVIS** mit dem **Tagesbriefing**: Termine heute, neue und liegengebliebene Anfragen, ablaufende Angebote und alte Entwürfe, fällige und überfällige Aufträge, ablaufende oder nicht versendete Lizenzen. Alles kommt aus den Daten des Admincenters, nichts ist geschätzt. Der Satz „Heute: …“ steht auch oben im Cockpit.
+- **Briefing per E-Mail** jeden Morgen ab einer wählbaren Uhrzeit (Cronjob oder erster Aufruf des Cockpits), mit Testversand. Neue Vorlage „JARVIS: Tagesbriefing“ im E-Mail-Designer.
+- **Suche** über Kunden, Anfragen, Angebote, Aufträge und Lizenzen.
+- **Vorschläge von JARVIS:** Antwortentwürfe zu Anfragen und Notizen zu Anfragen oder Kunden, mit Quellen. „In Antwort übernehmen“ setzt den Entwurf ins Antwortfeld der Anfrage, gesendet wird erst mit „Antwort senden“. Notizen landen im Verlauf der Anfrage bzw. beim Kunden. Verwerfen ist möglich, alles steht im Protokoll.
+- **Schnittstelle für den JARVIS-Dienst** (`/api/v1/jarvis/…`, Schlüssel unter JARVIS → Einstellungen, nur der Hash wird gespeichert): Status, Briefing, Suche, Vorschlag ablegen. JARVIS kann darüber nichts senden, ändern oder löschen, geliefert werden nur WEITBLICK-Daten. Falsche Schlüssel werden nach 10 Versuchen in 15 Minuten gesperrt. Gleiche `ref` legt keinen doppelten Vorschlag an.
+
+**Datenbank:** `007_jarvis.sql` (neue Tabelle `jarvis_suggestions`), läuft beim ersten Aufruf automatisch.
+
+**Update:** Dateien ersetzen außer `config/config.php` und `storage/`. Danach unter JARVIS → Einstellungen das tägliche Briefing einschalten und, sobald der JARVIS-Dienst so weit ist, dort einen Schlüssel erzeugen.
+
+**Tests:** 49 bestanden.
+
 ## 1.4.0 – 24.11.2026 · Neue Funktion: Angebote & Aufträge
 
 **Neu**

@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 /*
  * Aktive Module des Admincenters, in dieser Reihenfolge geladen.
- * Geplant (siehe Notion „Admincenter – Versionen & Änderungsprotokoll“):
- *   1.5.0 JARVIS
+ * Neues Modul: Klasse unter app/Modules/<Name>/ anlegen und hier eintragen.
  */
 return [
     Admincenter\Modules\Dashboard\DashboardModule::class,
+    Admincenter\Modules\Jarvis\JarvisModule::class,
     Admincenter\Modules\Inquiries\InquiriesModule::class,
     Admincenter\Modules\Calendar\CalendarModule::class,
     Admincenter\Modules\Sales\SalesModule::class,

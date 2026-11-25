@@ -49,9 +49,14 @@ $staff = Auth::can('staff');
     <form class="form" method="post" action="<?= e(url('/anfragen/' . $i['id'] . '/antworten')) ?>" data-confirm="Antwort jetzt an <?= e($i['email']) ?> senden?">
       <?= csrf() ?>
       <label>Antwort an <?= e($i['email']) ?>
+        <?php if (!empty($draft)): ?>
+        <textarea name="reply" rows="12" required id="reply"><?= e($draft) ?></textarea>
+        <span class="hint">Entwurf von JARVIS – bitte prüfen und anpassen. Gesendet wird erst mit „Antwort senden“.</span>
+        <?php else: ?>
         <textarea name="reply" rows="8" required>Guten Tag<?= $i['name'] ? ' ' . e($i['name']) : '' ?>,
 
 </textarea>
+        <?php endif; ?>
         <span class="hint">Grußformel, Fußzeile und Anfragenummer im Betreff kommen aus der Vorlage „Anfrage: Antwort“ im E-Mail-Designer.</span>
       </label>
       <button class="primary">Antwort senden</button>

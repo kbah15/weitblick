@@ -124,6 +124,7 @@ final class InquiriesModule implements Module
                 'quotes' => Db::all('SELECT id, number, title, status, gross_total FROM quotes WHERE inquiry_id = ? ORDER BY id', [$id]),
                 'appointments' => \Admincenter\Calendar\CalendarService::forInquiry($id),
                 'earlier' => $inq['email'] ? Db::all('SELECT id, number, subject, received_at, status FROM inquiries WHERE email = ? AND id <> ? ORDER BY received_at DESC LIMIT 10', [$inq['email'], $id]) : [],
+                'draft' => (int) Http::query('vorschlag') > 0 ? \Admincenter\Jarvis\JarvisService::replyDraft((int) Http::query('vorschlag'), $id) : null,
             ], (string) $inq['number']);
         });
 
