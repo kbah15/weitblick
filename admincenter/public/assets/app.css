@@ -263,3 +263,12 @@ fieldset.modules code { color: var(--muted); font-size: .8rem; }
 .tk-events .event.priority .pre { color: var(--muted); }
 .system-card .head { align-items: center; }
 .system-card summary { cursor: pointer; font-weight: 600; margin-top: 8px; }
+.filter label.check { display: flex; gap: 6px; align-items: center; white-space: nowrap; font-weight: 400; margin: 0; }
+.filter label.check input { flex: none; min-width: 0; width: auto; }
+.filter select[name=prioritaet] { flex: 0 1 200px; }
+@media (max-width: 640px) {
+  table.tickets th:nth-child(1), table.tickets td:nth-child(1),
+  table.tickets th:nth-child(2), table.tickets td:nth-child(2),
+  table.tickets th:nth-child(3), table.tickets td:nth-child(3),
+  table.tickets th:nth-child(7), table.tickets td:nth-child(7) { display: none; }
+}

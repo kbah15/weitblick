@@ -67,7 +67,7 @@ final class TicketsModule implements Module
                         s.name AS system_name, s.color AS system_color, c.name AS customer_name, u.name AS assigned_name
                  FROM tickets t LEFT JOIN ticket_systems s ON s.id = t.system_id LEFT JOIN customers c ON c.id = t.customer_id LEFT JOIN users u ON u.id = t.assigned_to
                  WHERE " . implode(' AND ', $where) . "
-                 ORDER BY FIELD(t.status, 'new', 'open', 'waiting', 'resolved', 'closed'), FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), t.created_at DESC LIMIT 300",
+                 ORDER BY FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), FIELD(t.status, 'new', 'open', 'waiting', 'resolved', 'closed'), t.created_at DESC LIMIT 300",
                 $params
             );
             $counts = [];
