@@ -223,3 +223,14 @@ table.prices select, table.prices input { margin: 0; }
   table.prices tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   table.prices td { padding: 0; border: 0; }
 }
+/* JARVIS (1.5.0) */
+.briefing .lead { font-size: 1.05rem; font-weight: 600; margin-top: 0; }
+.briefing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 24px; }
+.briefing-grid h3 { font-size: .95rem; margin: 8px 0 4px; }
+ul.brief { list-style: none; padding: 0; margin: 0 0 8px; }
+ul.brief li { padding: 6px 0 6px 10px; border-left: 3px solid var(--line); margin-bottom: 4px; }
+ul.brief li.warn-item { border-left-color: var(--warn); }
+.suggestion { border-top: 1px solid var(--line); padding: 12px 0; }
+.suggestion:first-of-type { border-top: 0; }
+.suggestion-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.suggestion-body { background: var(--bg); border-radius: 6px; padding: 10px 12px; margin: 8px 0; }

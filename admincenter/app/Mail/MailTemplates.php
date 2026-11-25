@@ -163,6 +163,14 @@ Anna Muster",
                 'placeholders' => self::INQUIRY_PLACEHOLDERS + ['antwort' => 'Ihr Antworttext aus dem Admincenter'],
                 'sample' => self::INQUIRY_SAMPLE + ['antwort' => "Guten Tag Frau Muster,\n\ndanke für Ihr Interesse an SafetyHub. Gerne zeigen wir Ihnen das Programm in einem kurzen Online-Termin. Passt Ihnen Donnerstag um 10 Uhr?"],
             ],
+            'jarvis_briefing' => [
+                'name' => 'JARVIS: Tagesbriefing',
+                'description' => 'Geht jeden Morgen an die Adresse unter JARVIS → Einstellungen: was heute ansteht, aus den Daten des Admincenters.',
+                'subject' => 'Briefing {{datum}}: {{anzahl}} Punkte',
+                'body' => "Guten Morgen,\n\n{{zusammenfassung}}\n\n{{briefing}}\n\n[[button Im Admincenter öffnen | {{link}}]]",
+                'placeholders' => ['zusammenfassung' => 'ein Satz, was heute ansteht', 'briefing' => 'die Punkte nach Bereichen', 'anzahl' => 'Anzahl der Punkte', 'link' => 'Link zur JARVIS-Seite im Admincenter'],
+                'sample' => ['zusammenfassung' => 'Heute: 2 Termine, 1 neue Anfrage, 1 Angebot läuft ab.', 'briefing' => "**Termine heute**\n• 10:00–11:00 Vorführung SafetyHub – Teams\n• 14:00–15:00 Bauhof Testdorf\n\n**Anfragen**\n• A-2026-0012 · ELINA testen (Herr Gruber) – neu\n\n**Angebote**\n• AN-2026-0004 · SafetyHub für Bauhof – gültig bis 28.11. – nachfassen", 'anzahl' => '4', 'link' => 'https://weitblick.at/admincenter/'],
+            ],
         ];
     }
 

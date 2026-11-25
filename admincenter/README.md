@@ -1,6 +1,6 @@
 # WEITBLICK Admincenter
 
-Zentrale Steuerplattform von WEITBLICK. Version **1.4.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender** und **Angebote & Aufträge**.
+Zentrale Steuerplattform von WEITBLICK. Version **1.5.0**: Kern, Kunden, Produkte, **Lizenzvergabe** für alle WEITBLICK-Software, **E-Mail-Designer**, **Anfragen**, **Kalender**, **Angebote & Aufträge** und **JARVIS**.
 
 Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumentation“ und „Admincenter – Versionen & Änderungsprotokoll“ (Projekt PRJ-069).
 
@@ -16,7 +16,8 @@ Dokumentation und Versionsplan in Notion: „WEITBLICK Admincenter – Dokumenta
 - **Kalender:** eigene Termine (auch zu Anfragen und Kunden), Wochen- und Monatsansicht, Outlook/Microsoft 365 und Google Kalender per ICS-Abo eingebunden, Admincenter-Termine als Abo für Outlook, Google und Handy, Termine von heute und morgen im Cockpit → [docs/KALENDER.md](docs/KALENDER.md).
 - **Preisliste für Lizenzen:** Staffelpreise je Produkt, Edition und Abrechnung plus Einrichtungsgebühr, werden im Angebot automatisch eingesetzt.
 - **Angebote & Aufträge:** Angebot aus Anfrage oder für einen Kunden mit Positionen, Mengen, Rabatt und Umsatzsteuer (auch Kleinunternehmer), PDF mit Logo und Firmendaten, Versand per E-Mail mit PDF und Link, Online-Annahme durch den Kunden, daraus automatisch ein Auftrag mit Status und Fälligkeit. Rechnungen bleiben im bestehenden Programm → [docs/ANGEBOTE.md](docs/ANGEBOTE.md).
-- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Geplant: JARVIS (1.5.0). Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
+- **JARVIS:** Tagesbriefing aus den echten Daten (im Cockpit, auf der JARVIS-Seite und jeden Morgen per E-Mail), Suche über Kunden, Anfragen, Angebote, Aufträge und Lizenzen, Schnittstelle für den eigenen JARVIS-Dienst: er liest das Briefing und legt Antwortentwürfe und Notizen als Vorschläge ab, die erst nach Freigabe übernommen werden → [docs/JARVIS.md](docs/JARVIS.md).
+- **Modular:** neues Modul = Klasse unter `app/Modules/<Name>/` + Eintrag in `app/modules.php` + SQL-Datei in `migrations/`. Neue Mail-Anlässe trägt ein Modul in `app/Mail/MailTemplates.php` ein.
 
 ## Voraussetzungen
 
@@ -53,10 +54,11 @@ app/Core/        Datenbank, Anmeldung, Sitzung, CSRF, TOTP, Protokoll, Router, M
 app/Licensing/   Lizenzlogik: Schlüssel, Signatur, LicenseService
 app/Inquiries/   Anfragen: InquiryService, Postfach-Abruf (IMAP ohne PHP-Erweiterung), MIME-Leser
 app/Calendar/    Kalender: CalendarService, ICS-Leser mit Serienterminen
+app/Jarvis/      JARVIS: Briefing, Vorschläge, Suche, Schnittstelle für den JARVIS-Dienst
 app/Sales/       Angebote & Aufträge: SalesService, Preisliste, Angebots-PDF, Online-Angebot, Firmendaten
 app/Pdf/         Kleiner PDF-Schreiber ohne Fremdbibliothek
 app/Mail/        E-Mail-Designer: Gestaltung, Vorlagen, HTML-Mail
-app/Modules/     Cockpit, Anfragen, Kalender, Angebote & Aufträge, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
+app/Modules/     Cockpit, JARVIS, Anfragen, Kalender, Angebote & Aufträge, Kunden, Lizenzen, Produkte, E-Mail-Designer, System
 app/Views/       HTML-Vorlagen
 migrations/      SQL-Dateien, laufen der Reihe nach genau einmal
 clients/php/     Lizenz-Client zum Einbinden in PHP-Produkte

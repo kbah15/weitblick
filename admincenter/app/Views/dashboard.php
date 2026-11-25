@@ -11,6 +11,12 @@
 </div>
 
 <section class="card">
+  <div class="head"><h2>JARVIS</h2><a href="<?= e(url('/jarvis')) ?>">Briefing und Vorschläge</a></div>
+  <p><?= e($briefing['summary']) ?></p>
+  <?php if ($jarvisOpen): ?><p><a class="button" href="<?= e(url('/jarvis#vorschlaege')) ?>"><?= e($jarvisOpen) ?> <?= $jarvisOpen === 1 ? 'Vorschlag' : 'Vorschläge' ?> von JARVIS ansehen</a></p><?php endif; ?>
+</section>
+
+<section class="card">
   <div class="head"><h2>Termine heute und morgen</h2><a href="<?= e(url('/kalender')) ?>">Kalender</a></div>
   <div class="agenda">
   <?php $labels = ['Heute', 'Morgen']; $n = 0; foreach ($agenda as $date => $events): ?>
@@ -87,11 +93,6 @@
       <?php endforeach; ?>
     </table>
   <?php endif; ?>
-</section>
-
-<section class="card">
-  <h2>Demnächst im Cockpit</h2>
-  <p class="muted">JARVIS (1.5.0) kommt als eigenes Modul dazu.</p>
 </section>
 
 <section class="card">

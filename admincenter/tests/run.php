@@ -28,6 +28,9 @@ use Admincenter\Sales\QuotePdf;
 use Admincenter\Sales\SalesException;
 use Admincenter\Sales\SalesService as Sales;
 use Admincenter\Core\Totp;
+use Admincenter\Jarvis\Briefing;
+use Admincenter\Jarvis\JarvisException;
+use Admincenter\Jarvis\JarvisService as Jarvis;
 use Admincenter\Inquiries\ImapClient;
 use Admincenter\Inquiries\InquiryException;
 use Admincenter\Inquiries\InquiryService as I;
@@ -122,7 +125,7 @@ test('TOTP entspricht RFC 6238 (Testvektor)', function () {
 });
 
 test('Migrationen laufen auf leerer Datenbank und nur einmal', function () {
-    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql'], Migrator::migrate());
+    eq(['001_core_und_lizenzen.sql', '002_email_designer.sql', '003_anfragen.sql', '004_kalender.sql', '005_angebote_auftraege.sql', '006_preise.sql', '007_jarvis.sql'], Migrator::migrate());
     eq([], Migrator::migrate());
     eq([], Migrator::pending());
     ok((int) Db::value("SELECT COUNT(*) FROM products WHERE code = 'SAFETYHUB'") === 1);
@@ -953,6 +956,135 @@ test('Preisliste: Staffelpreise je Edition und Abrechnung, Einrichtungsgebühr',
     PriceList::save($pid, [], '');
     eq([], PriceList::tiers($pid));
     eq(null, Db::value('SELECT setup_fee FROM products WHERE id = ?', [$pid]));
+});
+
+echo "JARVIS\n";
+
+function jthrows(callable $fn, string $contains): void
+{
+    try {
+        $fn();
+    } catch (JarvisException $e) {
+        if (!str_contains($e->getMessage(), $contains)) {
+            throw new RuntimeException("Falsche Meldung: {$e->getMessage()}");
+        }
+        return;
+    }
+    throw new RuntimeException('JarvisException erwartet');
+}
+
+test('Schlüssel: nur Hash gespeichert, prüfen, widerrufen', function () {
+    ok(!Jarvis::checkToken('jv_irgendwas'), 'ohne Schlüssel kein Zugriff');
+    $t = Jarvis::newToken();
+    ok(str_starts_with($t, 'jv_') && strlen($t) === 51);
+    ok(!str_contains((string) Db::value("SELECT GROUP_CONCAT(value) FROM settings WHERE name LIKE 'jarvis.%'"), $t), 'Klartext nicht gespeichert');
+    ok(Jarvis::checkToken($t));
+    ok(Settings::get('jarvis.last_access') !== '', 'letzter Zugriff gemerkt');
+    ok(!Jarvis::checkToken($t . 'x'));
+    ok(!Jarvis::checkToken(''));
+    $t2 = Jarvis::newToken();
+    ok(!Jarvis::checkToken($t), 'alter Schlüssel ungültig');
+    ok(Jarvis::checkToken($t2));
+    Jarvis::revokeToken();
+    ok(!Jarvis::checkToken($t2), 'widerrufen');
+});
+
+test('Vorschläge: prüfen, Wiederholschutz, übernehmen ohne zu senden, verwerfen', function () {
+    Mailer::$sent = [];
+    $iid = I::create(['name' => 'Eva Jarvis', 'email' => 'eva@jarvis-test.at', 'company' => 'Testbau', 'message' => 'Was kostet SafetyHub für 8 Personen?', 'subject' => 'Preis SafetyHub'], 'manual');
+    $cid = customer('Jarvis Kunde GmbH');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'mail', 'title' => 'x', 'body' => 'y']), 'kind');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'reply', 'title' => 'x', 'body' => 'y']), 'Anfrage');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'note', 'title' => 'x', 'body' => 'y']), 'Anfrage oder einen Kunden');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'note', 'title' => '', 'body' => 'y', 'customer_id' => $cid]), 'title');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'note', 'title' => 'x', 'body' => 'y', 'customer_id' => 999999]), 'Kunde nicht gefunden');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'note', 'title' => 'x', 'body' => 'y', 'customer_id' => $cid, 'sources' => [['title' => 'böse', 'url' => 'javascript:alert(1)']]]), 'http');
+    jthrows(fn () => Jarvis::suggest(['kind' => 'note', 'title' => 'x', 'body' => 'y', 'customer_id' => $cid, 'ref' => 'mit leerzeichen']), 'ref');
+
+    $r = Jarvis::suggest(['kind' => 'reply', 'title' => 'Antwort zu Preis SafetyHub', 'body' => "Guten Tag Frau Jarvis,\n\nfür 8 Personen …", 'inquiry_id' => $iid, 'ref' => 'mail-123', 'sources' => [['title' => 'Preisliste', 'url' => 'https://weitblick.at/preise']]]);
+    ok($r['created']);
+    $again = Jarvis::suggest(['kind' => 'reply', 'title' => 'nochmal', 'body' => 'anders', 'inquiry_id' => $iid, 'ref' => 'mail-123']);
+    eq(['id' => $r['id'], 'created' => false], $again, 'gleiche ref legt nichts neu an');
+    $s = Jarvis::suggestion($r['id']);
+    eq('open', $s['status']);
+    eq([['title' => 'Preisliste', 'url' => 'https://weitblick.at/preise']], $s['sources']);
+    eq(1, count(Jarvis::suggestions('open')));
+
+    $sentBefore = count(Mailer::$sent);
+    $path = Jarvis::accept($r['id'], null);
+    eq('/anfragen/' . $iid . '?vorschlag=' . $r['id'], $path);
+    eq($sentBefore, count(Mailer::$sent), 'Übernehmen sendet nichts');
+    eq("Guten Tag Frau Jarvis,\n\nfür 8 Personen …", Jarvis::replyDraft($r['id'], $iid));
+    eq(null, Jarvis::replyDraft($r['id'], $iid + 1), 'Entwurf nur bei seiner Anfrage');
+    eq('accepted', Jarvis::suggestion($r['id'])['status']);
+    jthrows(fn () => Jarvis::accept($r['id'], null), 'schon entschieden');
+
+    // Notiz bei Anfrage und bei Kunde
+    $n1 = Jarvis::suggest(['kind' => 'note', 'title' => 'Hinweis', 'body' => 'Kunde hatte 2025 schon ELINA.', 'inquiry_id' => $iid]);
+    eq('/anfragen/' . $iid, Jarvis::accept($n1['id'], null));
+    ok(in_array(true, array_map(static fn ($e) => str_contains((string) ($e['text'] ?? $e['body'] ?? ''), 'Kunde hatte 2025 schon ELINA.'), I::events($iid)), true), 'Notiz im Verlauf der Anfrage');
+    $n2 = Jarvis::suggest(['kind' => 'note', 'title' => 'Ansprechperson', 'body' => 'Neu: Frau Berger', 'customer_id' => $cid]);
+    eq('/kunden/' . $cid, Jarvis::accept($n2['id'], null));
+    ok(str_contains((string) Db::value('SELECT notes FROM customers WHERE id = ?', [$cid]), 'JARVIS: Ansprechperson'));
+    $n3 = Jarvis::suggest(['kind' => 'note', 'title' => 'Unnötig', 'body' => 'x', 'customer_id' => $cid]);
+    Jarvis::dismiss($n3['id'], null);
+    eq('dismissed', Jarvis::suggestion($n3['id'])['status']);
+    eq(0, count(Jarvis::suggestions('open')));
+    eq(4, count(Jarvis::suggestions('decided')));
+});
+
+test('Suche über Kunden, Anfragen, Angebote, Aufträge und Lizenzen', function () {
+    eq([], Jarvis::search('a'), 'mindestens 2 Zeichen');
+    $types = array_column(Jarvis::search('Jarvis'), 'type');
+    ok(in_array('kunde', $types, true) && in_array('anfrage', $types, true), implode(',', $types));
+    eq([], Jarvis::search('%'), 'Platzhalter werden nicht ausgewertet');
+    $qid = Sales::saveQuote(null, ['title' => 'Jarvis Testangebot', 'recipient' => 'Testbau'], [['description' => 'X', 'quantity' => '1', 'unit_price' => '10']], null);
+    $hit = array_values(array_filter(Jarvis::search(Sales::quote($qid)['number']), static fn ($r) => $r['type'] === 'angebot'));
+    eq('/angebote/' . $qid, $hit[0]['path']);
+});
+
+test('Briefing aus echten Daten und tägliche E-Mail', function () {
+    $now = new DateTimeImmutable('now', Cal::tz());
+    $iid = I::create(['name' => 'Alt', 'email' => 'alt@jarvis-test.at', 'message' => 'alt', 'subject' => 'Alte Anfrage'], 'manual');
+    Db::run("UPDATE inquiries SET status = 'open', received_at = ? WHERE id = ?", [gmdate('Y-m-d H:i:s', time() - 5 * 86400), $iid]);
+    $qid = Sales::saveQuote(null, ['title' => 'Läuft bald ab', 'recipient' => 'Testbau', 'valid_until' => $now->modify('+3 days')->format('Y-m-d')], [['description' => 'X', 'quantity' => '1', 'unit_price' => '10']], null);
+    Db::run("UPDATE quotes SET status = 'sent' WHERE id = ?", [$qid]);
+    $oid = Sales::saveOrder(null, ['title' => 'Überfälliger Auftrag', 'due_date' => $now->modify('-2 days')->format('Y-m-d')], null);
+    $b = Briefing::build($now);
+    $by = [];
+    foreach ($b['sections'] as $s) {
+        $by[$s['key']] = $s['items'];
+    }
+    $find = static fn (array $items, string $needle) => array_values(array_filter($items, static fn ($i) => str_contains($i['text'], $needle)));
+    $alt = $find($by['anfragen'], 'Alte Anfrage');
+    eq(1, count($alt));
+    eq('warn', $alt[0]['level']);
+    ok(str_contains($alt[0]['detail'], 'seit 5 Tagen offen'), $alt[0]['detail']);
+    eq('/angebote/' . $qid, $find($by['angebote'], 'Läuft bald ab')[0]['path']);
+    $late = $find($by['auftraege'], 'Überfälliger Auftrag');
+    ok(str_contains($late[0]['detail'], 'überfällig'), 'überfällig markiert');
+    ok(str_starts_with($b['summary'], 'Heute: '), $b['summary']);
+    ok(str_contains($b['summary'], 'überfällig'), $b['summary']);
+
+    // E-Mail: nur wenn eingeschaltet, Adresse gültig, Uhrzeit erreicht und heute noch nicht gesendet
+    Mailer::$sent = [];
+    $at8 = $now->setTime(8, 0);
+    ok(!Jarvis::briefingDue($at8), 'aus');
+    Settings::set('jarvis.briefing_enabled', '1');
+    Settings::set('jarvis.briefing_email', 'andreas@weitblick.test');
+    Settings::set('jarvis.briefing_hour', '7');
+    ok(!Jarvis::briefingDue($now->setTime(6, 30)), 'vor 7 Uhr nicht');
+    ok(Jarvis::sendBriefingIfDue($at8));
+    ok(!Jarvis::sendBriefingIfDue($at8->modify('+2 hours')), 'nur einmal am Tag');
+    ok(Jarvis::briefingDue($at8->modify('+1 day')), 'am nächsten Tag wieder');
+    eq(1, count(Mailer::$sent));
+    $m = Mailer::$sent[0];
+    eq('andreas@weitblick.test', $m['to']);
+    ok(str_contains($m['subject'], 'Briefing'), $m['subject']);
+    ok(str_contains($m['body'], 'Alte Anfrage') && str_contains($m['body'], 'Überfälliger Auftrag'), 'Punkte im Text');
+    ok(str_contains((string) $m['html'], '/jarvis'), 'Link ins Admincenter');
+    jthrows(fn () => Jarvis::sendBriefing('keine-adresse'), 'E-Mail');
+    Settings::set('jarvis.briefing_enabled', '0');
 });
 
 echo "\n$passed bestanden, $failed fehlgeschlagen\n";

@@ -10,6 +10,8 @@ use Admincenter\Core\Settings;
 use Admincenter\Inquiries\InquiryException;
 use Admincenter\Inquiries\InquiryService;
 use Admincenter\Inquiries\MailboxFetcher;
+use Admincenter\Jarvis\JarvisApi;
+use Admincenter\Jarvis\JarvisService;
 use Admincenter\Sales\PublicQuote;
 use Admincenter\Licensing\LicenseService;
 use Admincenter\Licensing\Signer;
@@ -27,7 +29,9 @@ use Admincenter\Licensing\Signer;
  * Angebote (1.4.0):
  *   GET  /api/v1/angebot?t=…        – Online-Angebot für den Kunden (HTML), POST nimmt an oder lehnt ab
  *   GET  /api/v1/angebot/pdf?t=…    – Angebot als PDF
- * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md
+ * JARVIS (1.5.0):
+ *   /api/v1/jarvis/…                – Briefing, Suche und Vorschläge für den JARVIS-Dienst (Schlüssel nötig)
+ * Details: docs/LIZENZ-API.md, docs/ANFRAGEN.md, docs/JARVIS.md
  */
 final class Api
 {
@@ -49,6 +53,9 @@ final class Api
             }
             if ($path === '/api/v1/angebot' || $path === '/api/v1/angebot/pdf') {
                 PublicQuote::handle($method, $path);
+            }
+            if (str_starts_with($path, '/api/v1/jarvis/')) {
+                JarvisApi::handle($method, $path);
             }
             if ($method === 'GET' && $path === '/api/v1/kalender.ics') {
                 self::calendarExport();
@@ -163,7 +170,7 @@ final class Api
         return false;
     }
 
-    /** Cronjob: Postfach abrufen und Kalender abgleichen. Token steht unter Anfragen → Einstellungen. */
+    /** Cronjob: Postfach abrufen, Kalender abgleichen, Tagesbriefing senden. Token steht unter Anfragen → Einstellungen. */
     private static function cron(): void
     {
         $token = Settings::get('inquiry.cron_token');
@@ -171,7 +178,14 @@ final class Api
             Http::json(['error' => 'forbidden'], 403);
         }
         $mail = MailboxFetcher::configured() ? MailboxFetcher::run() : ['skipped' => 'Postfach nicht eingerichtet'];
-        Http::json(['anfragen' => $mail, 'kalender' => CalendarService::syncDue()]);
+        $cal = CalendarService::syncDue();
+        $briefing = false;
+        try {
+            $briefing = JarvisService::sendBriefingIfDue();
+        } catch (\Throwable $e) {
+            error_log((string) $e);
+        }
+        Http::json(['anfragen' => $mail, 'kalender' => $cal, 'briefing' => $briefing]);
     }
 
     /** Eigene Termine als Kalender-Abo. */
