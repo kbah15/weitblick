@@ -51,7 +51,9 @@ final class LicenseService
         ?string $validFrom = null,
         ?string $validUntil = null,
         int $maxActivations = 3,
-        string $note = ''
+        string $note = '',
+        array $modules = [],
+        ?int $maxUsers = null
     ): array {
         if ($seats < 1 || $seats > 10000) {
             throw new LicenseException('Anzahl Lizenzen muss zwischen 1 und 10000 liegen.');
@@ -68,6 +70,8 @@ final class LicenseService
         if (Db::value('SELECT id FROM products WHERE id = ? AND active = 1', [$productId]) === null) {
             throw new LicenseException('Produkt nicht gefunden oder inaktiv.');
         }
+        $modules = ProductModules::clean($productId, $modules);
+        $maxUsers = ProductModules::maxUsers($maxUsers);
         $emails = self::cleanEmails($emails);
         if (count($emails) > $seats) {
             throw new LicenseException(sprintf('%d E-Mail-Adressen, aber nur %d Lizenzen im Paket.', count($emails), $seats));
@@ -92,6 +96,8 @@ final class LicenseService
                 'valid_until' => $validUntil,
                 'status' => 'active',
                 'note' => $note === '' ? null : $note,
+                'modules' => json_encode($modules),
+                'max_users' => $maxUsers,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -238,6 +244,37 @@ final class LicenseService
         Audit::log('lizenzpaket_geaendert', 'license_package', $packageId, implode('; ', $changes));
     }
 
+    /**
+     * Module und Benutzeranzahl eines Pakets ändern (ab 1.6.0). Gilt ohne neuen Schlüssel:
+     * Die Produkte holen sich die Änderung bei der nächsten Prüfung (spätestens nach token_ttl_hours).
+     * @param list<string> $modules
+     */
+    public static function setModules(int $packageId, array $modules, ?int $maxUsers): void
+    {
+        $pkg = Db::one('SELECT * FROM license_packages WHERE id = ?', [$packageId]);
+        if ($pkg === null) {
+            throw new LicenseException('Paket nicht gefunden.');
+        }
+        $modules = ProductModules::clean((int) $pkg['product_id'], $modules);
+        $maxUsers = ProductModules::maxUsers($maxUsers);
+        $old = ProductModules::decode($pkg['modules']);
+        $oldMax = $pkg['max_users'] === null ? null : (int) $pkg['max_users'];
+        if ($old === $modules && $oldMax === $maxUsers) {
+            return;
+        }
+        Db::update('license_packages', $packageId, ['modules' => json_encode($modules), 'max_users' => $maxUsers, 'updated_at' => Db::now()]);
+        $changes = [];
+        if ($old !== $modules) {
+            $add = array_diff($modules, $old);
+            $rem = array_diff($old, $modules);
+            $changes[] = 'Module' . ($add ? ' +' . implode(', +', $add) : '') . ($rem ? ' −' . implode(', −', $rem) : '');
+        }
+        if ($oldMax !== $maxUsers) {
+            $changes[] = 'Benutzerkonten ' . ($oldMax ?? 'unbegrenzt') . ' → ' . ($maxUsers ?? 'unbegrenzt');
+        }
+        Audit::log('lizenzpaket_module', 'license_package', $packageId, implode('; ', $changes));
+    }
+
     /** Schlüssel per E-Mail an den Lizenznehmer schicken. */
     public static function sendKey(int $licenseId, string $plainKey): bool
     {
@@ -293,6 +330,7 @@ final class LicenseService
             $row = Db::one(
                 'SELECT l.id, l.email, l.status, l.package_id,
                         p.seats, p.edition, p.max_activations, p.valid_from, p.valid_until, p.status AS package_status,
+                        p.modules, p.max_users, pr.modules AS product_modules,
                         pr.code AS product_code, c.name AS customer_name
                  FROM licenses l
                  JOIN license_packages p ON p.id = l.package_id
@@ -350,8 +388,14 @@ final class LicenseService
             'customer' => $row['customer_name'],
             'valid_until' => $row['valid_until'],
         ];
+        // Ab 1.6.0: Module und Benutzeranzahl – nur für Produkte mit Modulkatalog
+        $catalog = ProductModules::parse($row['product_modules'] ?? null);
+        if ($catalog !== []) {
+            $license['modules'] = array_values(array_intersect(ProductModules::decode($row['modules'] ?? null), array_keys($catalog)));
+            $license['max_users'] = $row['max_users'] === null ? null : (int) $row['max_users'];
+        }
         $token = Signer::sign($license + [
-            'v' => 1,
+            'v' => $catalog !== [] ? 2 : 1,
             'installation_id' => $installationId,
             'iat' => $iat,
             'exp' => $exp,

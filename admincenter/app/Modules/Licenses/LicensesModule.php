@@ -12,6 +12,7 @@ use Admincenter\Core\Session;
 use Admincenter\Core\View;
 use Admincenter\Licensing\LicenseException;
 use Admincenter\Licensing\LicenseService;
+use Admincenter\Licensing\ProductModules;
 
 final class LicensesModule implements Module
 {
@@ -70,6 +71,8 @@ final class LicensesModule implements Module
                 'valid_until' => Http::post('valid_until'),
                 'max_activations' => (int) Http::post('max_activations', '3'),
                 'note' => Http::post('note'),
+                'modules' => self::postedModules((int) Http::post('product_id')),
+                'max_users' => Http::post('max_users'),
             ];
             try {
                 $res = LicenseService::createPackage(
@@ -81,7 +84,9 @@ final class LicensesModule implements Module
                     $in['valid_from'] ?: null,
                     $in['valid_until'] ?: null,
                     $in['max_activations'],
-                    $in['note']
+                    $in['note'],
+                    $in['modules'],
+                    ProductModules::maxUsers($in['max_users'])
                 );
             } catch (LicenseException $e) {
                 $this->form($in, $e->getMessage());
@@ -112,14 +117,20 @@ final class LicensesModule implements Module
         $router->post('/lizenzen/{id}/bearbeiten', function (int $id): void {
             Auth::require('staff');
             $this->package($id);
-            $this->attempt(static fn () => LicenseService::updatePackage(
-                $id,
-                (int) Http::post('seats'),
-                Http::post('valid_until') ?: null,
-                Http::post('status'),
-                (int) Http::post('max_activations'),
-                Http::post('note')
-            ), 'Paket gespeichert.');
+            $pkg = $this->package($id);
+            $this->attempt(static function () use ($id, $pkg): void {
+                LicenseService::updatePackage(
+                    $id,
+                    (int) Http::post('seats'),
+                    Http::post('valid_until') ?: null,
+                    Http::post('status'),
+                    (int) Http::post('max_activations'),
+                    Http::post('note')
+                );
+                if (ProductModules::forProduct((int) $pkg['product_id']) !== []) {
+                    LicenseService::setModules($id, self::postedModules((int) $pkg['product_id']), ProductModules::maxUsers(Http::post('max_users')));
+                }
+            }, 'Paket gespeichert.');
             Http::redirect("/lizenzen/$id");
         });
 
@@ -183,6 +194,14 @@ final class LicensesModule implements Module
         });
     }
 
+    /** Angehakte Module für ein Produkt (Formularfeld modules[<produkt-id>][]). @return list<string> */
+    private static function postedModules(int $productId): array
+    {
+        $all = $_POST['modules'] ?? [];
+        $sel = is_array($all) && is_array($all[$productId] ?? null) ? $all[$productId] : [];
+        return array_values(array_filter($sel, 'is_string'));
+    }
+
     /** Klartext-Schlüssel genau einmal anzeigen, optional sofort per E-Mail senden. @param array<string, string> $keys */
     private function showIssued(int $packageId, array $keys, bool $send): void
     {
@@ -218,7 +237,7 @@ final class LicensesModule implements Module
             'v' => $values,
             'error' => $error,
             'customers' => Db::all('SELECT id, name FROM customers ORDER BY name'),
-            'products' => Db::all('SELECT id, name, code FROM products WHERE active = 1 ORDER BY name'),
+            'products' => Db::all('SELECT id, name, code, modules FROM products WHERE active = 1 ORDER BY name'),
         ], 'Neues Lizenzpaket');
     }
 
@@ -236,7 +255,7 @@ final class LicensesModule implements Module
     private function package(int $id): array
     {
         $pkg = Db::one(
-            'SELECT p.*, c.name AS customer_name, pr.name AS product_name, pr.code AS product_code
+            'SELECT p.*, c.name AS customer_name, pr.name AS product_name, pr.code AS product_code, pr.modules AS product_modules
              FROM license_packages p JOIN customers c ON c.id = p.customer_id JOIN products pr ON pr.id = p.product_id
              WHERE p.id = ?',
             [$id]
